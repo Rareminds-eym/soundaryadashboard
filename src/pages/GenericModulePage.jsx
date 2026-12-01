@@ -797,6 +797,10 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
                 { company: 'Agarbathi Manufacturing Company', role: 'Sales & Marketing Executive', bg: 'bg-rose-50/70', border: 'border-rose-100', text: 'text-rose-900', num: 'text-rose-700', sub: 'text-rose-600/90' },
                 { company: 'Concentrix', role: 'Advisor / Process Associate', bg: 'bg-cyan-50/70', border: 'border-cyan-100', text: 'text-cyan-900', num: 'text-cyan-700', sub: 'text-cyan-600/90' },
                 { company: 'Shashwath Solutions', role: 'BD & Operations Executive', bg: 'bg-emerald-50/70', border: 'border-emerald-100', text: 'text-emerald-900', num: 'text-emerald-700', sub: 'text-emerald-600/90' },
+                { company: 'US Mortgage', role: 'US Mortgage Operations Executive', bg: 'bg-sky-50/70', border: 'border-sky-100', text: 'text-sky-900', num: 'text-sky-700', sub: 'text-sky-600/90' },
+                { company: 'IDFC First Bank', role: 'Banking & Financial Services', bg: 'bg-purple-50/70', border: 'border-purple-100', text: 'text-purple-900', num: 'text-purple-700', sub: 'text-purple-600/90' },
+                { company: 'Nimblix Technologies', role: 'Software / Business Ops Trainee', bg: 'bg-violet-50/70', border: 'border-violet-100', text: 'text-violet-900', num: 'text-violet-700', sub: 'text-violet-600/90' },
+                { company: 'Krishna Chetty Jewellers', role: 'Retail Management & Sales', bg: 'bg-fuchsia-50/70', border: 'border-fuchsia-100', text: 'text-fuchsia-900', num: 'text-fuchsia-700', sub: 'text-fuchsia-600/90' },
             ].map(item => {
                 const isSelected = quickCategoryFilter === `COMPANY:${item.company}` || (item.company === 'Plastics for Change' && quickCategoryFilter === 'COMPANY:PFC');
                 const compApps = data.filter(a => a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC'));
