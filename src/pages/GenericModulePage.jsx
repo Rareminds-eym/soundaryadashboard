@@ -790,6 +790,13 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
                 { company: 'POSHIUM', role: 'Business Development Associate', bg: 'bg-fuchsia-50/70', border: 'border-fuchsia-100', text: 'text-fuchsia-900', num: 'text-fuchsia-700', sub: 'text-fuchsia-600/90' },
                 { company: 'Brickwork India', role: 'Research & HR Ops', bg: 'bg-violet-50/70', border: 'border-violet-100', text: 'text-violet-900', num: 'text-violet-700', sub: 'text-violet-600/90' },
                 { company: 'Legion Energy', role: 'Energy Operations Executive', bg: 'bg-lime-50/70', border: 'border-lime-100', text: 'text-lime-900', num: 'text-lime-700', sub: 'text-lime-600/90' },
+                { company: 'GENPACT', role: 'Process Associate / Financial Analyst', bg: 'bg-indigo-50/70', border: 'border-indigo-100', text: 'text-indigo-900', num: 'text-indigo-700', sub: 'text-indigo-600/90' },
+                { company: 'WIPRO', role: 'US Mortgage Operations', bg: 'bg-blue-50/70', border: 'border-blue-100', text: 'text-blue-900', num: 'text-blue-700', sub: 'text-blue-600/90' },
+                { company: 'Five Star Chicken', role: 'Management Trainee - Retail & Ops', bg: 'bg-amber-50/70', border: 'border-amber-100', text: 'text-amber-900', num: 'text-amber-700', sub: 'text-amber-600/90' },
+                { company: 'IEnergizer', role: 'Operations & Tech Support', bg: 'bg-teal-50/70', border: 'border-teal-100', text: 'text-teal-900', num: 'text-teal-700', sub: 'text-teal-600/90' },
+                { company: 'Agarbathi Manufacturing Company', role: 'Sales & Marketing Executive', bg: 'bg-rose-50/70', border: 'border-rose-100', text: 'text-rose-900', num: 'text-rose-700', sub: 'text-rose-600/90' },
+                { company: 'Concentrix', role: 'Advisor / Process Associate', bg: 'bg-cyan-50/70', border: 'border-cyan-100', text: 'text-cyan-900', num: 'text-cyan-700', sub: 'text-cyan-600/90' },
+                { company: 'Shashwath Solutions', role: 'BD & Operations Executive', bg: 'bg-emerald-50/70', border: 'border-emerald-100', text: 'text-emerald-900', num: 'text-emerald-700', sub: 'text-emerald-600/90' },
             ].map(item => {
                 const isSelected = quickCategoryFilter === `COMPANY:${item.company}` || (item.company === 'Plastics for Change' && quickCategoryFilter === 'COMPANY:PFC');
                 const compApps = data.filter(a => a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC'));
