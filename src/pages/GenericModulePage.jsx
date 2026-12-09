@@ -801,6 +801,8 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
                 { company: 'IDFC First Bank', role: 'Banking & Financial Services', bg: 'bg-purple-50/70', border: 'border-purple-100', text: 'text-purple-900', num: 'text-purple-700', sub: 'text-purple-600/90' },
                 { company: 'Nimblix Technologies', role: 'Software / Business Ops Trainee', bg: 'bg-violet-50/70', border: 'border-violet-100', text: 'text-violet-900', num: 'text-violet-700', sub: 'text-violet-600/90' },
                 { company: 'Krishna Chetty Jewellers', role: 'Retail Management & Sales', bg: 'bg-fuchsia-50/70', border: 'border-fuchsia-100', text: 'text-fuchsia-900', num: 'text-fuchsia-700', sub: 'text-fuchsia-600/90' },
+                { company: 'Daksyam', role: 'Software / MCA Trainee', bg: 'bg-indigo-50/70', border: 'border-indigo-100', text: 'text-indigo-900', num: 'text-indigo-700', sub: 'text-indigo-600/90' },
+                { company: 'K3A Technologies', role: 'IT Recruiter', bg: 'bg-teal-50/70', border: 'border-teal-100', text: 'text-teal-900', num: 'text-teal-700', sub: 'text-teal-600/90' },
             ].map(item => {
                 const isSelected = quickCategoryFilter === `COMPANY:${item.company}` || (item.company === 'Plastics for Change' && quickCategoryFilter === 'COMPANY:PFC');
                 const compApps = data.filter(a => a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC'));
