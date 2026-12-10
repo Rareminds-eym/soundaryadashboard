@@ -3,7 +3,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { RecordDrawer } from '@/components/common/RecordDrawer';
 import { UploadModal } from '@/components/common/UploadModal';
-export const AppLayout = ({ currentRoute, onNavigate, children, counts, allStudents, allCompanies, allOpportunities = [], onImportSuccess, activeDrawerRecord, activeDrawerModule, onEditRecord, onCloseDrawer, onStudentClick, onRelatedClick, isUploadOpen = false, onCloseUpload, uploadDefaultModule = 'students', currentUser, onLogout, onSyncSuccess, }) => {
+export const AppLayout = ({ currentRoute, onNavigate, children, counts, allStudents, allStudentFiles = [], allCompanies, allOpportunities = [], onImportSuccess, activeDrawerRecord, activeDrawerModule, onEditRecord, onCreateCompany, onCloseDrawer, onStudentClick, onRelatedClick, isUploadOpen = false, onCloseUpload, uploadDefaultModule = 'students', currentUser, onLogout, onSyncSuccess, }) => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const handleMobileNavigate = (route) => {
@@ -36,7 +36,7 @@ export const AppLayout = ({ currentRoute, onNavigate, children, counts, allStude
       </div>
 
       {/* Global Record Detail Drawer */}
-      {activeDrawerRecord && activeDrawerModule && onCloseDrawer && (<RecordDrawer isOpen={true} onClose={onCloseDrawer} record={activeDrawerRecord} moduleConfig={activeDrawerModule} allOpportunities={allOpportunities} allStudents={allStudents} allCompanies={allCompanies} userRole={currentUser?.role} onEditRecord={onEditRecord} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick}/>)}
+      {activeDrawerRecord && activeDrawerModule && onCloseDrawer && (<RecordDrawer isOpen={true} onClose={onCloseDrawer} record={activeDrawerRecord} moduleConfig={activeDrawerModule} allOpportunities={allOpportunities} allStudents={allStudents} allStudentFiles={allStudentFiles} allCompanies={allCompanies} userRole={currentUser?.role} onEditRecord={onEditRecord} onCreateCompany={onCreateCompany} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick}/>)}
 
       {/* Global Upload Data Modal */}
       {isUploadOpen && onCloseUpload && (<UploadModal isOpen={true} onClose={onCloseUpload} defaultModuleId={uploadDefaultModule} onImportSuccess={onImportSuccess}/>)}

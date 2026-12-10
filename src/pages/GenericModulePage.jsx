@@ -12,7 +12,7 @@ import { StudentFilesGroupedView } from '@/components/common/StudentFilesGrouped
 import { StudentSubmissionsGroupedView } from '@/components/common/StudentSubmissionsGroupedView';
 import { Table, Calendar as CalendarIcon, Kanban, Clock, LayoutGrid, List, Layers, Building2, MapPin, ExternalLink, ChevronLeft, ChevronRight, Sparkles, Edit3 } from 'lucide-react';
 import { formatINR } from '@/utils/formatters';
-export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStudentFiles = [], allSessions = [], allAttendance = [], allCareerProfiles = [], allAssessmentAttempts = [], allCompanies = [], allOpportunities = [], allApplicationHistory = [], userRole, onRowClick, onStudentClick, onRelatedClick, onUploadClick, onAddRecord, onEditRecord, onBulkUpdateRecords, onDeleteRecord, onUpsertAttendance, onAddSessionColumn, }) => {
+export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStudentFiles = [], allSessions = [], allAttendance = [], allCareerProfiles = [], allAssessmentAttempts = [], allCompanies = [], allOpportunities = [], allApplicationHistory = [], userRole, onRowClick, onStudentClick, onRelatedClick, onUploadClick, onAddRecord, onBulkAddRecords, onEditRecord, onBulkUpdateRecords, onDeleteRecord, onUpsertAttendance, onAddSessionColumn, onCreateCompany, }) => {
   const isReadOnly = userRole === 'COLLEGE_VIEWER';
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -94,12 +94,22 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
       setToastMessage(`✓ Record "${primaryValue}" updated successfully`);
     }
     else {
-      // Add mode
-      if (onAddRecord) {
-        onAddRecord(moduleConfig.id, record);
+      // Add mode (supports bulk multi-student creation)
+      if (record && Array.isArray(record.__bulkRecords)) {
+        if (onBulkAddRecords) {
+          const res = onBulkAddRecords(moduleConfig.id, record.__bulkRecords);
+          const created = res?.imported ?? record.__bulkRecords.length;
+          const skipped = res?.skipped ?? 0;
+          setToastMessage(`✓ Created ${created} applications${skipped > 0 ? ` (${skipped} duplicates skipped)` : ''}`);
+        }
       }
-      const primaryValue = record[moduleConfig.primaryId] || 'New record';
-      setToastMessage(`✓ Record "${primaryValue}" created successfully`);
+      else {
+        if (onAddRecord) {
+          onAddRecord(moduleConfig.id, record);
+        }
+        const primaryValue = record[moduleConfig.primaryId] || 'New record';
+        setToastMessage(`✓ Record "${primaryValue}" created successfully`);
+      }
     }
     setIsFormOpen(false);
     setEditingRecord(null);
@@ -1415,7 +1425,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
     </div>)}
 
     {/* Add / Edit Record Modal */}
-    <RecordFormModal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); setEditingRecord(null); }} moduleConfig={moduleConfig} existingRecord={editingRecord} onSave={handleFormSave} allStudents={allStudents} allStudentFiles={allStudentFiles} allCompanies={allCompanies} allOpportunities={allOpportunities} allRecords={data} />
+    <RecordFormModal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); setEditingRecord(null); }} moduleConfig={moduleConfig} existingRecord={editingRecord} onSave={handleFormSave} allStudents={allStudents} allStudentFiles={allStudentFiles} allCompanies={allCompanies} allOpportunities={allOpportunities} allRecords={data} onCreateCompany={onCreateCompany} />
 
     {/* File Preview Modal (student-files only) */}
     {moduleConfig.id === 'student-files' && (<FilePreviewModal isOpen={Boolean(previewFile)} onClose={() => setPreviewFile(null)} fileRecord={previewFile} onStudentClick={onStudentClick} />)}
