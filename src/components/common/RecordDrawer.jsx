@@ -1,10 +1,13 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink, Copy, Check, FileText, Building2, Briefcase, MapPin, IndianRupee, Calendar, CheckCircle2, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
+import { X, ExternalLink, Copy, Check, FileText, Building2, Briefcase, MapPin, IndianRupee, Calendar, CheckCircle2, Sparkles, BookOpen, GraduationCap, Edit3 } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
+import { RecordFormModal } from './RecordFormModal';
 import { formatINR } from '@/utils/formatters';
-export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportunities = [], allStudents = [], onStudentClick, onRelatedClick, }) => {
+export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportunities = [], allStudents = [], allCompanies = [], userRole, onEditRecord, onStudentClick, onRelatedClick, }) => {
     const [copiedKey, setCopiedKey] = React.useState(null);
+    const [isEditOpen, setIsEditOpen] = React.useState(false);
+    const isReadOnly = userRole === 'COLLEGE_VIEWER';
     if (!isOpen || !record)
         return null;
     const primaryValue = record[moduleConfig.primaryId];
@@ -385,12 +388,22 @@ export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportu
             {/* Drawer Footer */}
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
               <span>{moduleConfig.columns.length} Total Excel Fields Represented</span>
-              <button onClick={onClose} className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold rounded-lg shadow-xs transition-colors">
-                Close Drawer
-              </button>
+              <div className="flex items-center gap-2">
+                {!isReadOnly && onEditRecord && (<button onClick={() => setIsEditOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer">
+                    <Edit3 className="w-3.5 h-3.5"/>
+                    <span>Edit Record</span>
+                  </button>)}
+                <button onClick={onClose} className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold rounded-lg shadow-xs transition-colors cursor-pointer">
+                  Close Drawer
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>
       </div>
+      {isEditOpen && onEditRecord && (<RecordFormModal isOpen={isEditOpen} onClose={() => setIsEditOpen(false)} moduleConfig={moduleConfig} existingRecord={record} onSave={(updates) => {
+                onEditRecord(moduleConfig.id, moduleConfig.primaryId, primaryValue, updates);
+                setIsEditOpen(false);
+            }} allStudents={allStudents} allCompanies={allCompanies} allOpportunities={allOpportunities}/>)}
     </AnimatePresence>);
 };

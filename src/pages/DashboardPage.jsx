@@ -235,12 +235,28 @@ export const DashboardPage = ({ db, onNavigateModule, onStudentClick, }) => {
       return spec.includes(sName);
     });
   }, [db.applications, studentIds, programmeFilter, streamFilter]);
+  const historyByAppId = useMemo(() => {
+    const map = new Map();
+    (db.applicationHistory || []).forEach(h => {
+      const id = h['Application ID'];
+      if (!id) return;
+      if (!map.has(id)) map.set(id, new Set());
+      if (h['Previous Stage']) map.get(id).add(h['Previous Stage']);
+      if (h['New Stage']) map.get(id).add(h['New Stage']);
+    });
+    return map;
+  }, [db.applicationHistory]);
+  const appReachedStage = (app, stages) => {
+    if (stages.includes(app['Current Stage'])) return true;
+    const hist = historyByAppId.get(app['Application ID']);
+    return hist ? stages.some(s => hist.has(s)) : false;
+  };
   const funnel = {
     applied: relevantApps.length,
-    shortlisted: relevantApps.filter(a => ['Shortlisted', 'Assessment', 'Interview', 'Offered', 'Accepted', 'Joined'].includes(a['Current Stage'])).length,
-    interview: relevantApps.filter(a => ['Interview', 'Offered', 'Accepted', 'Joined'].includes(a['Current Stage'])).length,
-    offered: relevantApps.filter(a => ['Offered', 'Accepted', 'Joined'].includes(a['Current Stage'])).length,
-    joined: relevantApps.filter(a => a['Current Stage'] === 'Joined' || a['Offer Response'] === 'Accepted').length,
+    shortlisted: relevantApps.filter(a => appReachedStage(a, ['Shortlisted', 'Assessment', 'Interview', 'Offered', 'Accepted', 'Joined'])).length,
+    interview: relevantApps.filter(a => appReachedStage(a, ['Interview', 'Offered', 'Accepted', 'Joined'])).length,
+    offered: relevantApps.filter(a => appReachedStage(a, ['Offered', 'Accepted', 'Joined'])).length,
+    joined: relevantApps.filter(a => appReachedStage(a, ['Joined']) || a['Offer Response'] === 'Accepted').length,
   };
   // Funnel Selected Step & Filtered Candidates State
   const [selectedFunnelStep, setSelectedFunnelStep] = useState(null);
@@ -253,16 +269,16 @@ export const DashboardPage = ({ db, onNavigateModule, onStudentClick, }) => {
       apps = relevantApps;
     }
     else if (selectedFunnelStep.key === 'shortlisted') {
-      apps = relevantApps.filter(a => ['Shortlisted', 'Assessment', 'Interview', 'Offered', 'Accepted', 'Joined'].includes(a['Current Stage']));
+      apps = relevantApps.filter(a => appReachedStage(a, ['Shortlisted', 'Assessment', 'Interview', 'Offered', 'Accepted', 'Joined']));
     }
     else if (selectedFunnelStep.key === 'interview') {
-      apps = relevantApps.filter(a => ['Interview', 'Offered', 'Accepted', 'Joined'].includes(a['Current Stage']));
+      apps = relevantApps.filter(a => appReachedStage(a, ['Interview', 'Offered', 'Accepted', 'Joined']));
     }
     else if (selectedFunnelStep.key === 'offered') {
-      apps = relevantApps.filter(a => ['Offered', 'Accepted', 'Joined'].includes(a['Current Stage']));
+      apps = relevantApps.filter(a => appReachedStage(a, ['Offered', 'Accepted', 'Joined']));
     }
     else if (selectedFunnelStep.key === 'joined') {
-      apps = relevantApps.filter(a => a['Current Stage'] === 'Joined' || a['Offer Response'] === 'Accepted');
+      apps = relevantApps.filter(a => appReachedStage(a, ['Joined']) || a['Offer Response'] === 'Accepted');
     }
     const q = funnelSearch.trim().toLowerCase();
     return apps

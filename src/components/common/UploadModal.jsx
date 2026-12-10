@@ -54,10 +54,12 @@ export const UploadModal = ({ isOpen, onClose, defaultModuleId = 'students', onI
                 parsedHeaders,
                 totalRows: rawRows.length,
             });
-            // Only keep matched columns in parsed rows (discard extra columns)
+            // Keep matched columns plus key lookup fields (for auto-mapping Student ID / Opportunity ID / Company ID)
+            const lookupCols = ['Student Name', 'Company Name', 'Role Title', 'Role', 'Email', 'Email ID'];
+            const colsToKeep = Array.from(new Set([...matchedHeaders, ...lookupCols.filter(c => parsedHeaders.includes(c))]));
             const mappedRows = rawRows.map(row => {
                 const mapped = {};
-                matchedHeaders.forEach(h => { mapped[h] = row[h]; });
+                colsToKeep.forEach(h => { mapped[h] = row[h]; });
                 return mapped;
             });
             setAllParsedRows(mappedRows);
@@ -98,12 +100,18 @@ export const UploadModal = ({ isOpen, onClose, defaultModuleId = 'students', onI
     };
     // ─── Confirm Import ──────────────────────────────────────────────────────────
     const handleConfirmImport = () => {
+        let imported = allParsedRows.length;
+        let skipped = 0;
         if (onImportSuccess) {
-            // The parent (App.tsx via dataService) handles dedup; pass all parsed rows
-            onImportSuccess(selectedModuleId, allParsedRows, allParsedRows.length, 0);
+            // The parent (App.tsx via dataService) handles dedup & auto-mapping
+            const result = onImportSuccess(selectedModuleId, allParsedRows, allParsedRows.length, 0);
+            if (result && typeof result.imported === 'number') {
+                imported = result.imported;
+                skipped = result.skipped ?? 0;
+            }
         }
-        setImportedCount(allParsedRows.length);
-        setSkippedCount(0);
+        setImportedCount(imported);
+        setSkippedCount(skipped);
         setStep('success');
     };
     const canProceedFromValidation = validation && validation.matchedHeaders.length > 0;

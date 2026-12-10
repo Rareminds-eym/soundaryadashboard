@@ -37,11 +37,15 @@ export const getBadgeVariant = (val) => {
         return { bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', dot: 'bg-emerald-500' };
     }
     // Warning / Yellow / Amber
-    if (['conditional', 'rework required', 'needs rework', 'under review', 'late', 'medium', 'open', 'prospect', 'on hold', 'pending', 'started', 'partial'].includes(lower)) {
+    if (['conditional', 'rework required', 'needs rework', 'under review', 'late', 'medium', 'open', 'prospect', 'on hold', 'position hold', 'pending', 'started', 'partial'].includes(lower)) {
         return { bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700', dot: 'bg-amber-500' };
     }
+    // Withdrawn (distinct from Rejected)
+    if (['withdrawn'].includes(lower)) {
+        return { bg: 'bg-orange-50 border-orange-200', text: 'text-orange-700', dot: 'bg-orange-500' };
+    }
     // Danger / Red
-    if (['absent', 'fail', 'needs support', 'withdrawn', 'rejected', 'declined', 'cancelled', 'high', 'critical', 'no', 'incomplete'].includes(lower)) {
+    if (['absent', 'fail', 'needs support', 'rejected', 'declined', 'cancelled', 'high', 'critical', 'no', 'incomplete'].includes(lower)) {
         return { bg: 'bg-rose-50 border-rose-200', text: 'text-rose-700', dot: 'bg-rose-500' };
     }
     // Primary / Blue

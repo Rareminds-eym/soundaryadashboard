@@ -5,8 +5,8 @@
 * - Read mode: Google Visualization API (GViz) + Google Apps Script Web App
 * - Write mode: Google Apps Script Web App (pushAll, createRecord, updateRecord, deleteRecord)
 */
-import { initialDatabase } from '@/data/mockData';
-import { loadDatabase, saveDatabase, sanitizeDatabase } from '@/services/dataService';
+import { initialDatabase, MODULE_DATA_KEY_MAP } from '@/data/mockData';
+import { loadDatabase, saveDatabase, sanitizeDatabase, SCHEMA_VERSION } from '@/services/dataService';
 export const DEFAULT_SPREADSHEET_ID = '1YvkSqmwgsboaKBmesFWmAArzWdgYgpf04DoyJOyBth8';
 export const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${DEFAULT_SPREADSHEET_ID}/edit?usp=sharing`;
 export const WEBAPP_STORAGE_KEY = 'rareminds_google_webapp_url';
@@ -16,6 +16,7 @@ export const SHEET_MAPPINGS = [
     { sheetName: 'Career Profiles', dbKey: 'careerProfiles' },
     { sheetName: 'Assessment Taken', dbKey: 'assessmentAttempts' },
     { sheetName: 'SIMS Application', dbKey: 'applications' },
+    { sheetName: 'Application History', dbKey: 'applicationHistory' },
     { sheetName: 'Rareminds Opportunity', dbKey: 'opportunities' },
     { sheetName: 'Market Opportunity', dbKey: 'companies' },
     { sheetName: 'Sessions', dbKey: 'sessions' },
@@ -237,20 +238,8 @@ export async function syncAllFromGoogleSheets(spreadsheetId = DEFAULT_SPREADSHEE
                 newDb[dbKey] = Array.from(studentMap.values());
             }
             else if (dbKey === 'applications') {
-                const appMap = new Map();
-                (initialDatabase.applications || []).forEach((a) => {
-                    if (a['Application ID'])
-                        appMap.set(a['Application ID'], a);
-                });
-                (currentDb.applications || []).forEach((a) => {
-                    if (a['Application ID'])
-                        appMap.set(a['Application ID'], a);
-                });
-                rows.forEach((r) => {
-                    if (r['Application ID'])
-                        appMap.set(r['Application ID'], r);
-                });
-                newDb[dbKey] = Array.from(appMap.values());
+                // Treat live Google Sheet as the source of truth for SIMS Applications
+                newDb[dbKey] = rows;
             }
             else {
                 newDb[dbKey] = rows;
@@ -307,8 +296,39 @@ async function sendPostToWebApp(payload) {
         return false;
     }
 }
+const GSYNC_VERSION_KEY = 'rareminds_gsheet_synced_version';
+let autoSyncInProgress = false;
+
 /**
- * Push the entire portal database into the Google Sheet in one shot
+ * Ensure every record shares the union of all keys (so Apps Script writeSheet keeps all columns)
+ */
+function normalizeRecordsForSheet(records) {
+    if (!Array.isArray(records) || records.length === 0)
+        return records;
+    const allKeys = [];
+    const seen = new Set();
+    records.forEach(r => {
+        if (r && typeof r === 'object') {
+            Object.keys(r).forEach(k => {
+                if (!seen.has(k)) {
+                    seen.add(k);
+                    allKeys.push(k);
+                }
+            });
+        }
+    });
+    return records.map(r => {
+        const out = {};
+        allKeys.forEach(k => {
+            out[k] = r && r[k] !== undefined ? r[k] : null;
+        });
+        return out;
+    });
+}
+
+/**
+ * Push the entire portal database into the Google Sheet, one module/tab at a time
+ * so each request stays well within Google Apps Script payload & execution limits.
  */
 export async function pushAllPortalDataToGoogleSheet() {
     const url = getWebAppUrl();
@@ -319,16 +339,50 @@ export async function pushAllPortalDataToGoogleSheet() {
         };
     }
     const db = loadDatabase();
-    const res = await sendPostToWebApp({
-        action: 'pushAll',
-        data: db,
-    });
+    const moduleKeys = Object.keys(db).filter(k => Array.isArray(db[k]) && db[k].length > 0);
+    let pushedCount = 0;
+    for (const key of moduleKeys) {
+        const normalized = normalizeRecordsForSheet(db[key]);
+        const ok = await sendPostToWebApp({
+            action: 'pushAll',
+            data: { [key]: normalized },
+        });
+        if (!ok) {
+            return {
+                success: false,
+                message: `Failed while pushing "${key}" (${pushedCount}/${moduleKeys.length} modules synced). Check Web App permissions.`,
+            };
+        }
+        pushedCount++;
+    }
+    try {
+        localStorage.setItem(GSYNC_VERSION_KEY, SCHEMA_VERSION);
+        localStorage.setItem('rareminds_last_gsheet_sync', new Date().toISOString());
+    }
+    catch { }
     return {
-        success: res,
-        message: res
-            ? 'Successfully pushed and populated all 13 modules into your Google Sheet!'
-            : 'Failed to push data to Google Sheet. Check the Web App URL permissions.',
+        success: true,
+        message: `Successfully pushed and populated all ${pushedCount} modules into your Google Sheet!`,
     };
+}
+
+/**
+ * Automatically pull latest data from Google Sheets on startup (Google Sheet = source of truth).
+ */
+export async function autoPullFromGoogleSheets() {
+    if (autoSyncInProgress)
+        return null;
+    try {
+        autoSyncInProgress = true;
+        const res = await syncAllFromGoogleSheets();
+        return res?.success && res?.updatedDb ? res.updatedDb : null;
+    }
+    catch {
+        return null;
+    }
+    finally {
+        autoSyncInProgress = false;
+    }
 }
 /**
  * Sync single record creation to Google Sheet
@@ -349,8 +403,14 @@ export function syncRecordDeletionToGoogleSheet(module, primaryId, primaryValue)
     sendPostToWebApp({ action: 'deleteRecord', module, primaryId, primaryValue }).catch(() => { });
 }
 /**
- * Sync bulk import to Google Sheet
+ * Sync bulk import to Google Sheet by pushing the updated module tab
  */
-export function syncBulkImportToGoogleSheet(module, records) {
-    sendPostToWebApp({ action: 'bulkImport', module, records }).catch(() => { });
+export function syncBulkImportToGoogleSheet(module, _records) {
+    const dbKey = MODULE_DATA_KEY_MAP[module] || module;
+    const db = loadDatabase();
+    const list = db[dbKey];
+    if (!Array.isArray(list) || list.length === 0)
+        return;
+    const normalized = normalizeRecordsForSheet(list);
+    sendPostToWebApp({ action: 'pushAll', data: { [dbKey]: normalized } }).catch(() => { });
 }
