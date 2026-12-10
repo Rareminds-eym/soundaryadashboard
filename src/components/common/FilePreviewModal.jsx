@@ -4,8 +4,16 @@
  */
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, FileText, Download, ExternalLink, Clock, User, Tag, CheckCircle2, AlertTriangle, Info, FileArchive, FileImage, File } from 'lucide-react';
+import { X, FileText, Download, ExternalLink, Clock, User, Tag, CheckCircle2, AlertTriangle, Info, FileArchive, FileImage, File, Video, Briefcase } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
+
+/** Extracts a Google Drive file ID from common Drive share/view URLs. */
+export function getGoogleDrivePreviewUrl(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const match = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return match ? `https://drive.google.com/file/d/${match[1]}/preview` : raw;
+}
 function getFileIcon(fileType) {
     const t = String(fileType || '').toLowerCase();
     if (['pdf', 'doc', 'docx', 'txt'].some(e => t.includes(e)))
@@ -156,6 +164,82 @@ export const FilePreviewModal = ({ isOpen, onClose, fileRecord, onStudentClick, 
                   Download Record
                 </button>
               </div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </AnimatePresence>);
+};
+
+export const VideoResumeModal = ({ isOpen, onClose, videoRecord, studentName }) => {
+    if (!isOpen || !videoRecord)
+        return null;
+    const rawUrl = videoRecord['File URL'] || '';
+    const embedUrl = getGoogleDrivePreviewUrl(rawUrl);
+    return (<AnimatePresence>
+      <div className="fixed inset-0 z-50 overflow-y-auto">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"/>
+        <div className="min-h-screen px-4 flex items-center justify-center p-4">
+          <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} transition={{ type: 'spring', damping: 25, stiffness: 200 }} className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden">
+            <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 shrink-0">
+                  <Video className="w-5 h-5"/>
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold truncate">
+                    {studentName ? `${studentName} — Video Resume` : (videoRecord['File Name'] || 'Video Resume')}
+                  </h3>
+                  <p className="text-[11px] text-slate-300 truncate">
+                    {videoRecord['Student ID']} {videoRecord['Target Role'] ? `• Target: ${videoRecord['Target Role']}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors">
+                <X className="w-5 h-5"/>
+              </button>
+            </div>
+
+            <div className="bg-black aspect-video w-full">
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={videoRecord['File Name'] || 'Video Resume Player'}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
+                  No video URL available for this record.
+                </div>
+              )}
+            </div>
+
+            {(videoRecord['Feedback'] || videoRecord['Target Role']) && (
+              <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2 text-xs">
+                {videoRecord['Target Role'] && (
+                  <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
+                    <Briefcase className="w-3.5 h-3.5 shrink-0"/>
+                    <span>Target Role: {videoRecord['Target Role']}</span>
+                  </div>
+                )}
+                {videoRecord['Feedback'] && (
+                  <p className="text-slate-700 leading-relaxed">{videoRecord['Feedback']}</p>
+                )}
+              </div>
+            )}
+
+            <div className="p-3.5 bg-white border-t border-slate-200 flex items-center justify-between">
+              <button onClick={onClose} className="px-4 py-1.5 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg hover:bg-slate-100 transition-colors">
+                Close
+              </button>
+              {rawUrl && (
+                <a href={rawUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 shadow-sm transition-colors">
+                  <ExternalLink className="w-3.5 h-3.5"/>
+                  Open in Google Drive
+                </a>
+              )}
             </div>
           </motion.div>
         </div>

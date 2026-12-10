@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowLeft, GraduationCap, Award, Compass, FolderArchive, UserCheck, UploadCloud, Send, History, Mail, Phone, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Award, Compass, FolderArchive, UserCheck, UploadCloud, Send, History, Mail, Phone, ExternalLink, CheckCircle2, Video } from 'lucide-react';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { VideoResumeModal } from '@/components/common/FilePreviewModal';
 import { formatINR } from '@/utils/formatters';
 import { initialDatabase } from '@/data/mockData';
 export const Student360Page = ({ studentId, db, onBack, onNavigateModule, allStudents = [], onStudentChange, }) => {
     const [activeTab, setActiveTab] = useState('overview');
+    const [activeVideoRecord, setActiveVideoRecord] = useState(null);
     // Find Student Master Record with multi-level resilient fallback
     const targetKey = String(studentId || '').trim().toLowerCase();
     let student = (db.students || []).find(s => 
@@ -163,6 +165,16 @@ export const Student360Page = ({ studentId, db, onBack, onNavigateModule, allStu
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Placement Interest</span>
               <StatusBadge value={student['Placement Interest']}/>
             </div>
+            {(() => {
+              const videoResume = files.find(f => String(f['File Type'] || '').toLowerCase().includes('video'));
+              if (!videoResume) return null;
+              return (
+                <button type="button" onClick={() => setActiveVideoRecord(videoResume)} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors mt-1">
+                  <Video className="w-3.5 h-3.5"/>
+                  <span>Watch Video Resume</span>
+                </button>
+              );
+            })()}
           </div>
         </div>
 
@@ -349,10 +361,18 @@ export const Student360Page = ({ studentId, db, onBack, onNavigateModule, allStu
 
                   <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
                     <span className="text-slate-400 text-[10px]">Uploaded: {f['Uploaded On']}</span>
-                    <a href={f['File URL']} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline">
-                      <span>View File</span>
-                      <ExternalLink className="w-3 h-3"/>
-                    </a>
+                    <div className="flex items-center gap-3">
+                      {String(f['File Type'] || '').toLowerCase().includes('video') && (
+                        <button type="button" onClick={() => setActiveVideoRecord(f)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800">
+                          <Video className="w-3 h-3"/>
+                          <span>Watch Video</span>
+                        </button>
+                      )}
+                      <a href={f['File URL']} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline">
+                        <span>View File</span>
+                        <ExternalLink className="w-3 h-3"/>
+                      </a>
+                    </div>
                   </div>
                 </div>))}
             </div>
@@ -557,5 +577,6 @@ export const Student360Page = ({ studentId, db, onBack, onNavigateModule, allStu
             </div>
           </div>)}
       </div>
+      <VideoResumeModal isOpen={!!activeVideoRecord} onClose={() => setActiveVideoRecord(null)} videoRecord={activeVideoRecord} studentName={student['Full Name']}/>
     </div>);
 };

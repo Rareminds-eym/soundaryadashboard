@@ -213,6 +213,27 @@ export const App = () => {
             alert(err.message || '403 Forbidden: Insufficient permissions to add record.');
         }
     };
+    /** Quick-create a company in Market Opportunity from Opportunity Modal / JD Auto-Fill */
+    const handleQuickCreateCompany = (companyName) => {
+        const cleanName = String(companyName || '').trim();
+        if (!cleanName) return null;
+        const existing = (db.companies || []).find(c => String(c['Company Name'] || '').trim().toLowerCase() === cleanName.toLowerCase());
+        if (existing) return existing;
+        const maxNum = (db.companies || []).reduce((max, c) => {
+            const m = String(c['Company ID'] || '').match(/COMP-(\d+)/i);
+            return m ? Math.max(max, parseInt(m[1], 10)) : max;
+        }, 0);
+        const nextId = `COMP-${String(maxNum + 1).padStart(3, '0')}`;
+        const newCompany = {
+            'Company ID': nextId,
+            'Company Name': cleanName,
+            'Industry': 'Corporate',
+            'Outreach Status': 'Active',
+            'Partnership Status': 'Active',
+        };
+        handleAddRecord('companies', newCompany);
+        return newCompany;
+    };
     /** Edit an existing record in a module */
     const handleEditRecord = (moduleId, primaryId, primaryValue, updates) => {
         try {
@@ -301,21 +322,21 @@ export const App = () => {
     }, []);
     // ── Unauthenticated User Gate ─────────────────────────────────────────────
     if (!session) {
-        return <LoginPage onLoginSuccess={handleLoginSuccess}/>;
+        return <LoginPage onLoginSuccess={handleLoginSuccess} />;
     }
     // ── Page Renderer ─────────────────────────────────────────────────────────
     const renderCurrentPage = () => {
         if (currentRoute === 'dashboard' || currentRoute === 'start-here' || currentRoute === 'assessment-scores') {
-            return (<DashboardPage db={db} onNavigateModule={navigate} onStudentClick={handleStudentClick}/>);
+            return (<DashboardPage db={db} onNavigateModule={navigate} onStudentClick={handleStudentClick} />);
         }
         if (currentRoute === 'student-360') {
-            return (<Student360Page studentId={selectedStudentId} db={db} onBack={() => navigate('students')} onNavigateModule={navigate} allStudents={db.students} onStudentChange={handleStudentClick}/>);
+            return (<Student360Page studentId={selectedStudentId} db={db} onBack={() => navigate('students')} onNavigateModule={navigate} allStudents={db.students} onStudentChange={handleStudentClick} />);
         }
         if (currentRoute === 'settings') {
             if (session.user.role === 'COLLEGE_VIEWER') {
-                return (<AccessDeniedPage onGoBack={() => navigate('dashboard')} userRole={session.user.role}/>);
+                return (<AccessDeniedPage onGoBack={() => navigate('dashboard')} userRole={session.user.role} />);
             }
-            return <SettingsPage onResetDatabase={handleResetDatabase}/>;
+            return <SettingsPage onResetDatabase={handleResetDatabase} />;
         }
         // Standard 15 Module Pages (01_Students through 15_Finance)
         const moduleConfig = MODULES_CONFIG[currentRoute];
@@ -323,19 +344,19 @@ export const App = () => {
             const dataKey = MODULE_DATA_KEY_MAP[currentRoute];
             const records = dataKey ? db[dataKey] || [] : [];
             return (<GenericModulePage key={currentRoute} moduleConfig={moduleConfig} data={records} allStudents={db.students} allStudentFiles={db.studentFiles} allSessions={db.sessions} allAttendance={db.attendance} allCareerProfiles={db.careerProfiles} allAssessmentAttempts={db.assessmentAttempts} allCompanies={db.companies} allOpportunities={db.opportunities} allApplicationHistory={db.applicationHistory || []} userRole={session.user.role} onRowClick={(rec) => handleRowClick(rec, moduleConfig)} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} onUploadClick={() => {
-                    setUploadDefaultModule(moduleConfig.id);
-                    setIsUploadOpen(true);
-                }} onAddRecord={handleAddRecord} onEditRecord={handleEditRecord} onBulkUpdateRecords={handleBulkUpdateRecords} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn}/>);
+                setUploadDefaultModule(moduleConfig.id);
+                setIsUploadOpen(true);
+            }} onAddRecord={handleAddRecord} onBulkAddRecords={handleImportSuccess} onEditRecord={handleEditRecord} onBulkUpdateRecords={handleBulkUpdateRecords} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn} onCreateCompany={handleQuickCreateCompany} />);
         }
         return (<div className="py-16 text-center text-slate-500">
-        Page not found. <button onClick={() => navigate('dashboard')} className="text-blue-600 underline">Go to Dashboard</button>
-      </div>);
+            Page not found. <button onClick={() => navigate('dashboard')} className="text-blue-600 underline">Go to Dashboard</button>
+        </div>);
     };
-    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onEditRecord={handleEditRecord} onCloseDrawer={() => {
-            setActiveDrawerRecord(null);
-            setActiveDrawerModule(null);
-        }} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} isUploadOpen={isUploadOpen} onCloseUpload={() => setIsUploadOpen(false)} uploadDefaultModule={uploadDefaultModule} onImportSuccess={handleImportSuccess} onSyncSuccess={(newDb) => setDb(newDb)}>
-      {renderCurrentPage()}
+    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allStudentFiles={db.studentFiles} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onEditRecord={handleEditRecord} onCreateCompany={handleQuickCreateCompany} onCloseDrawer={() => {
+        setActiveDrawerRecord(null);
+        setActiveDrawerModule(null);
+    }} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} isUploadOpen={isUploadOpen} onCloseUpload={() => setIsUploadOpen(false)} uploadDefaultModule={uploadDefaultModule} onImportSuccess={handleImportSuccess} onSyncSuccess={(newDb) => setDb(newDb)}>
+        {renderCurrentPage()}
     </AppLayout>);
 };
 export default App;
