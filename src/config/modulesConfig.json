@@ -1676,7 +1676,8 @@
         "options": [
           "Active",
           "On Hold",
-          "Inactive"
+          "Inactive",
+          "Position Hold"
         ],
         "filterable": true
       },
@@ -1926,7 +1927,8 @@
           "On Hold",
           "Closed",
           "Filled",
-          "Cancelled"
+          "Cancelled",
+          "Position Hold"
         ],
         "filterable": true
       },
@@ -2037,7 +2039,8 @@
           "Screening",
           "Assessment",
           "Accepted",
-          "Withdrawn"
+          "Withdrawn",
+          "Position Hold"
         ],
         "filterable": true
       },
@@ -2162,7 +2165,8 @@
           "Withdrawn",
           "Offer Declined",
           "Joined",
-          "Not Verified"
+          "Not Verified",
+          "Position Hold"
         ],
         "filterable": true
       },
@@ -2301,7 +2305,8 @@
           "Assessment",
           "Accepted",
           "Joined",
-          "Withdrawn"
+          "Withdrawn",
+          "Position Hold"
         ],
         "filterable": true
       },
@@ -2323,7 +2328,8 @@
           "Assessment",
           "Accepted",
           "Joined",
-          "Withdrawn"
+          "Withdrawn",
+          "Position Hold"
         ],
         "filterable": true
       },

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown, ExternalLink, Eye, ChevronLeft, ChevronRight, Pencil, Trash2, FileSearch } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { formatINR } from '@/utils/formatters';
-export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSortKey, defaultSortDirection = 'asc', allStudents = [], allOpportunities = [], onRowClick, onStudentClick, onRelatedClick, onEditRow, onDeleteRow, onFilePreview, }) => {
+export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSortKey, defaultSortDirection = 'asc', allStudents = [], allOpportunities = [], onRowClick, onStudentClick, onRelatedClick, onEditRow, onDeleteRow, onFilePreview, selectedIds = [], onSelectionChange, }) => {
     // Sort State
     const [sortKey, setSortKey] = useState(defaultSortKey !== undefined ? defaultSortKey : primaryKey);
     const [sortDirection, setSortDirection] = useState(defaultSortDirection);
@@ -301,6 +301,18 @@ export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSo
         <table className="w-full text-left border-collapse min-w-max">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              {onSelectionChange && (<th className="py-3.5 px-3 w-10 text-center">
+                  <input type="checkbox" aria-label="Select all rows on page" checked={paginatedData.length > 0 && paginatedData.every(r => selectedIds.includes(r[primaryKey]))} onChange={(e) => {
+                        const pageIds = paginatedData.map(r => r[primaryKey]).filter(Boolean);
+                        if (e.target.checked) {
+                            onSelectionChange(Array.from(new Set([...selectedIds, ...pageIds])));
+                        }
+                        else {
+                            const pageSet = new Set(pageIds);
+                            onSelectionChange(selectedIds.filter(id => !pageSet.has(id)));
+                        }
+                    }} className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"/>
+                </th>)}
               {activeCols.map((col, index) => {
             const isSorted = sortKey === col.key;
             const isSticky = index === 0;
@@ -321,10 +333,24 @@ export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSo
 
           <tbody className="divide-y divide-slate-100">
             {paginatedData.length === 0 ? (<tr>
-                <td colSpan={activeCols.length + 1} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={activeCols.length + (onSelectionChange ? 2 : 1)} className="py-12 text-center text-slate-400 text-xs">
                   No matching records found.
                 </td>
-              </tr>) : (paginatedData.map((record, rIdx) => (<tr key={record[primaryKey] || rIdx} onClick={() => onRowClick && onRowClick(record)} className="hover:bg-blue-50/40 transition-colors cursor-pointer group">
+              </tr>) : (paginatedData.map((record, rIdx) => {
+                const rowId = record[primaryKey];
+                const isRowSelected = onSelectionChange && rowId && selectedIds.includes(rowId);
+                return (<tr key={rowId || rIdx} onClick={() => onRowClick && onRowClick(record)} className={`hover:bg-blue-50/40 transition-colors cursor-pointer group ${isRowSelected ? 'bg-blue-50/60' : ''}`}>
+                  {onSelectionChange && (<td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Select ${rowId}`} checked={Boolean(isRowSelected)} onChange={(e) => {
+                            if (!rowId) return;
+                            if (e.target.checked) {
+                                onSelectionChange([...selectedIds, rowId]);
+                            }
+                            else {
+                                onSelectionChange(selectedIds.filter(id => id !== rowId));
+                            }
+                        }} className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"/>
+                    </td>)}
                   {activeCols.map((col, cIdx) => {
                 const isSticky = cIdx === 0;
                 return (<td key={col.key} className={`py-3 px-4 text-xs whitespace-nowrap ${isSticky
@@ -368,7 +394,8 @@ export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSo
                         </button>)}
                     </div>
                   </td>
-                </tr>)))}
+                </tr>);
+            }))}
           </tbody>
         </table>
       </div>

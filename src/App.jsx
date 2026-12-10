@@ -8,8 +8,9 @@ import { LoginPage } from '@/pages/LoginPage';
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage';
 import { initialDatabase, MODULE_DATA_KEY_MAP } from '@/data/mockData';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
-import { loadDatabase, saveDatabase, resetDatabase, createRecord, updateRecord, deleteRecord, bulkImport, upsertAttendanceMatrixRecord, createAttendanceSessionColumn, } from '@/services/dataService';
+import { loadDatabase, saveDatabase, resetDatabase, createRecord, updateRecord, bulkUpdateRecords, deleteRecord, bulkImport, upsertAttendanceMatrixRecord, createAttendanceSessionColumn, } from '@/services/dataService';
 import { getAuthSession, setAuthSession, logout as authLogout } from '@/services/authService';
+import { autoPullFromGoogleSheets } from '@/services/googleSheetsService';
 // ─── URL Hash Utilities ──────────────────────────────────────────────────────
 function getInitialRoute(isAuthenticated) {
     try {
@@ -73,12 +74,16 @@ export const App = () => {
             setCurrentRoute('login');
         }
     }, [session]);
-    // Auto-verify and purge legacy dummy data on startup (one-time sanity check)
+    // Auto-verify and purge legacy dummy data on startup + auto-pull latest Google Sheet edits
     useEffect(() => {
         const firstId = db.students?.[0]?.['Student ID'] || '';
         if (firstId.startsWith('SOU-') || firstId.startsWith('SIMS_')) {
             setDb(resetDatabase());
         }
+        autoPullFromGoogleSheets().then(updatedDb => {
+            if (updatedDb)
+                setDb(updatedDb);
+        });
     }, []);
     // Record Drawer State
     const [activeDrawerRecord, setActiveDrawerRecord] = useState(null);
@@ -224,6 +229,18 @@ export const App = () => {
             alert(err.message || '403 Forbidden: Insufficient permissions to edit record.');
         }
     };
+    /** Bulk update multiple records at once */
+    const handleBulkUpdateRecords = (moduleId, primaryId, primaryValues, updates) => {
+        try {
+            if (session && !getAuthSession()) {
+                setAuthSession(session);
+            }
+            setDb(prev => bulkUpdateRecords(prev, moduleId, primaryId, primaryValues, updates));
+        }
+        catch (err) {
+            alert(err.message || '403 Forbidden: Insufficient permissions to bulk update records.');
+        }
+    };
     /** Delete a record from a module */
     const handleDeleteRecord = (moduleId, primaryId, primaryValue) => {
         try {
@@ -246,11 +263,13 @@ export const App = () => {
         try {
             const moduleConfig = MODULES_CONFIG[moduleId];
             const primaryId = moduleConfig?.primaryId || '';
-            const { updatedDb } = bulkImport(db, moduleId, primaryId, newRecords);
+            const { updatedDb, imported, skipped } = bulkImport(db, moduleId, primaryId, newRecords);
             setDb(updatedDb);
+            return { imported, skipped };
         }
         catch (err) {
             alert(err.message || '403 Forbidden: Insufficient permissions to import records.');
+            return { imported: 0, skipped: newRecords.length };
         }
     };
     /** Reset all data to original mock workbook data */
@@ -303,16 +322,16 @@ export const App = () => {
         if (moduleConfig) {
             const dataKey = MODULE_DATA_KEY_MAP[currentRoute];
             const records = dataKey ? db[dataKey] || [] : [];
-            return (<GenericModulePage key={currentRoute} moduleConfig={moduleConfig} data={records} allStudents={db.students} allStudentFiles={db.studentFiles} allSessions={db.sessions} allAttendance={db.attendance} allCareerProfiles={db.careerProfiles} allAssessmentAttempts={db.assessmentAttempts} allCompanies={db.companies} allOpportunities={db.opportunities} userRole={session.user.role} onRowClick={(rec) => handleRowClick(rec, moduleConfig)} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} onUploadClick={() => {
+            return (<GenericModulePage key={currentRoute} moduleConfig={moduleConfig} data={records} allStudents={db.students} allStudentFiles={db.studentFiles} allSessions={db.sessions} allAttendance={db.attendance} allCareerProfiles={db.careerProfiles} allAssessmentAttempts={db.assessmentAttempts} allCompanies={db.companies} allOpportunities={db.opportunities} allApplicationHistory={db.applicationHistory || []} userRole={session.user.role} onRowClick={(rec) => handleRowClick(rec, moduleConfig)} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} onUploadClick={() => {
                     setUploadDefaultModule(moduleConfig.id);
                     setIsUploadOpen(true);
-                }} onAddRecord={handleAddRecord} onEditRecord={handleEditRecord} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn}/>);
+                }} onAddRecord={handleAddRecord} onEditRecord={handleEditRecord} onBulkUpdateRecords={handleBulkUpdateRecords} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn}/>);
         }
         return (<div className="py-16 text-center text-slate-500">
         Page not found. <button onClick={() => navigate('dashboard')} className="text-blue-600 underline">Go to Dashboard</button>
       </div>);
     };
-    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onCloseDrawer={() => {
+    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onEditRecord={handleEditRecord} onCloseDrawer={() => {
             setActiveDrawerRecord(null);
             setActiveDrawerModule(null);
         }} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} isUploadOpen={isUploadOpen} onCloseUpload={() => setIsUploadOpen(false)} uploadDefaultModule={uploadDefaultModule} onImportSuccess={handleImportSuccess} onSyncSuccess={(newDb) => setDb(newDb)}>
