@@ -818,61 +818,112 @@ export const RecordFormModal = ({
 
           {bulkStudentMode && canBulk ? (
             <div className="border border-blue-200 rounded-xl bg-white p-2.5 space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 max-h-32 overflow-y-auto">
+                {selectedBulkStudents.map(sid => {
+                  const st = allStudents.find(s => s['Student ID'] === sid);
+                  const displayName = st ? (st['Full Name'] || sid) : sid;
+                  return (
+                    <span
+                      key={sid}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-semibold"
+                    >
+                      <span>{displayName}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBulkStudents(prev => prev.filter(id => id !== sid))}
+                        className="text-blue-500 hover:text-rose-600 transition-colors cursor-pointer"
+                        title={`Remove ${displayName}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  );
+                })}
                 <input
                   type="text"
                   value={bulkStudentSearch}
                   onChange={(e) => setBulkStudentSearch(e.target.value)}
-                  placeholder="Search student name, ID, MBA/MCA..."
-                  className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && !bulkStudentSearch && selectedBulkStudents.length > 0) {
+                      setSelectedBulkStudents(prev => prev.slice(0, -1));
+                    }
+                  }}
+                  placeholder={selectedBulkStudents.length === 0 ? 'Search student name or ID to add...' : 'Add another student...'}
+                  className="flex-1 min-w-[150px] py-0.5 text-xs bg-transparent focus:outline-none text-slate-800 placeholder:text-slate-400"
                 />
-                <button type="button" onClick={() => {
-                  const mbaIds = allStudents.filter(s => s.Programme === 'MBA').map(s => s['Student ID']);
-                  setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...mbaIds])));
-                }} className="px-2 py-1 text-[10px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200">
-                  + All MBA
-                </button>
-                <button type="button" onClick={() => {
-                  const mcaIds = allStudents.filter(s => s.Programme === 'MCA').map(s => s['Student ID']);
-                  setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...mcaIds])));
-                }} className="px-2 py-1 text-[10px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded border border-indigo-200">
-                  + All MCA
-                </button>
-                <button type="button" onClick={() => {
-                  const shownIds = filteredBulkList.map(s => s['Student ID']);
-                  setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...shownIds])));
-                }} className="px-2 py-1 text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded">
-                  Select Shown
-                </button>
-                <button type="button" onClick={() => setSelectedBulkStudents([])} className="px-2 py-1 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 rounded">
-                  Clear
-                </button>
               </div>
-              <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-lg">
-                {filteredBulkList.map(st => {
-                  const sid = st['Student ID'];
-                  const checked = selectedBulkStudents.includes(sid);
-                  return (
-                    <label key={sid} className={`flex items-center justify-between px-2.5 py-1.5 text-xs cursor-pointer hover:bg-blue-50/50 ${checked ? 'bg-blue-50/70' : ''}`}>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            if (e.target.checked) setSelectedBulkStudents(prev => [...prev, sid]);
-                            else setSelectedBulkStudents(prev => prev.filter(id => id !== sid));
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => {
+                    const mbaIds = allStudents.filter(s => s.Programme === 'MBA').map(s => s['Student ID']);
+                    setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...mbaIds])));
+                  }} className="px-2 py-1 text-[10px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 cursor-pointer">
+                    + All MBA
+                  </button>
+                  <button type="button" onClick={() => {
+                    const mcaIds = allStudents.filter(s => s.Programme === 'MCA').map(s => s['Student ID']);
+                    setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...mcaIds])));
+                  }} className="px-2 py-1 text-[10px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded border border-indigo-200 cursor-pointer">
+                    + All MCA
+                  </button>
+                  {bulkStudentSearch.trim() && filteredBulkList.length > 0 && (
+                    <button type="button" onClick={() => {
+                      const shownIds = filteredBulkList.map(s => s['Student ID']);
+                      setSelectedBulkStudents(prev => Array.from(new Set([...prev, ...shownIds])));
+                      setBulkStudentSearch('');
+                    }} className="px-2 py-1 text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded cursor-pointer">
+                      + Add All Matching ({filteredBulkList.length})
+                    </button>
+                  )}
+                </div>
+                {selectedBulkStudents.length > 0 && (
+                  <button type="button" onClick={() => setSelectedBulkStudents([])} className="px-2 py-1 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 rounded cursor-pointer">
+                    Clear ({selectedBulkStudents.length})
+                  </button>
+                )}
+              </div>
+
+              {bulkStudentSearch.trim().length > 0 && (
+                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg shadow-sm">
+                  {filteredBulkList.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-slate-400">
+                      No students found for "{bulkStudentSearch}".
+                    </div>
+                  ) : (
+                    filteredBulkList.slice(0, 30).map(st => {
+                      const sid = st['Student ID'];
+                      const isAdded = selectedBulkStudents.includes(sid);
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => {
+                            if (isAdded) {
+                              setSelectedBulkStudents(prev => prev.filter(id => id !== sid));
+                            } else {
+                              setSelectedBulkStudents(prev => [...prev, sid]);
+                              setBulkStudentSearch('');
+                            }
                           }}
-                          className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600"
-                        />
-                        <span className="font-semibold text-slate-800 truncate">{st['Full Name']}</span>
-                      </div>
-                      <span className="text-[10px] font-mono text-slate-500 shrink-0 ml-2">
-                        {st.Programme} • {st['Primary Specialisation'] || 'General'}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer ${isAdded ? 'bg-blue-50/70 hover:bg-rose-50/60' : 'hover:bg-blue-50'}`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold shrink-0 ${isAdded ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                              {isAdded ? '✓' : '+'}
+                            </span>
+                            <span className="font-semibold text-slate-800 truncate">{st['Full Name']}</span>
+                            <span className="text-[10px] font-mono text-slate-400 shrink-0">{sid}</span>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-500 shrink-0 ml-2">
+                            {st.Programme} • {st['Primary Specialisation'] || 'General'}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <StudentPicker
