@@ -74,16 +74,35 @@ export const App = () => {
             setCurrentRoute('login');
         }
     }, [session]);
-    // Auto-verify and purge legacy dummy data on startup + auto-pull latest Google Sheet edits
+    // Auto-verify and purge legacy dummy data on startup + auto-pull latest Google Sheet edits (startup, focus, 60s poll)
     useEffect(() => {
         const firstId = db.students?.[0]?.['Student ID'] || '';
         if (firstId.startsWith('SOU-') || firstId.startsWith('SIMS_')) {
             setDb(resetDatabase());
         }
-        autoPullFromGoogleSheets().then(updatedDb => {
-            if (updatedDb)
-                setDb(updatedDb);
-        });
+        let cancelled = false;
+        const runAutoPull = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+                return;
+            autoPullFromGoogleSheets().then(updatedDb => {
+                if (!cancelled && updatedDb)
+                    setDb(updatedDb);
+            });
+        };
+        runAutoPull();
+        const intervalId = setInterval(runAutoPull, 60000);
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible')
+                runAutoPull();
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+        window.addEventListener('focus', runAutoPull);
+        return () => {
+            cancelled = true;
+            clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.removeEventListener('focus', runAutoPull);
+        };
     }, []);
     // Record Drawer State
     const [activeDrawerRecord, setActiveDrawerRecord] = useState(null);
@@ -352,7 +371,7 @@ export const App = () => {
             Page not found. <button onClick={() => navigate('dashboard')} className="text-blue-600 underline">Go to Dashboard</button>
         </div>);
     };
-    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allStudentFiles={db.studentFiles} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onEditRecord={handleEditRecord} onCreateCompany={handleQuickCreateCompany} onCloseDrawer={() => {
+    return (<AppLayout currentRoute={currentRoute} onNavigate={navigate} counts={counts} allStudents={db.students} allStudentFiles={db.studentFiles} allCompanies={db.companies} allOpportunities={db.opportunities} currentUser={session.user} onLogout={handleLogout} activeDrawerRecord={activeDrawerRecord} activeDrawerModule={activeDrawerModule} onEditRecord={handleEditRecord} onDeleteRecord={handleDeleteRecord} onCreateCompany={handleQuickCreateCompany} onCloseDrawer={() => {
         setActiveDrawerRecord(null);
         setActiveDrawerModule(null);
     }} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} isUploadOpen={isUploadOpen} onCloseUpload={() => setIsUploadOpen(false)} uploadDefaultModule={uploadDefaultModule} onImportSuccess={handleImportSuccess} onSyncSuccess={(newDb) => setDb(newDb)}>

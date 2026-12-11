@@ -1031,7 +1031,7 @@ export const RecordFormModal = ({
               handleFieldChange('Opportunity ID', oppId || '');
               return;
             }
-            const compName = oppObj['Company Name'] || '';
+            const compName = oppObj['Company Name'] || allCompanies.find(c => c['Company ID'] === oppObj['Company ID'])?.['Company Name'] || '';
             const role = oppObj['Role Title'] || oppObj['Job Role'] || '';
             const updates = {
               'Opportunity ID': oppId,

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown, ExternalLink, Eye, ChevronLeft, ChevronRight, Pencil, Trash2, FileSearch } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { formatINR } from '@/utils/formatters';
-export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSortKey, defaultSortDirection = 'asc', allStudents = [], allOpportunities = [], onRowClick, onStudentClick, onRelatedClick, onEditRow, onDeleteRow, onFilePreview, selectedIds = [], onSelectionChange, }) => {
+export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSortKey, defaultSortDirection = 'asc', allStudents = [], allOpportunities = [], onRowClick, onStudentClick, onRelatedClick, onEditRow, onDeleteRow, onFilePreview, onQuickStageChange, selectedIds = [], onSelectionChange, }) => {
     // Sort State
     const [sortKey, setSortKey] = useState(defaultSortKey !== undefined ? defaultSortKey : primaryKey);
     const [sortDirection, setSortDirection] = useState(defaultSortDirection);
@@ -214,6 +214,30 @@ export const DataTable = ({ columns, visibleColumns, data, primaryKey, defaultSo
               <span>{role}</span>
             </span>))}
         </div>);
+        }
+        // Quick Inline Stage Dropdown (for SIMS Application Current Stage)
+        if (col.key === 'Current Stage' && onQuickStageChange) {
+            const currentStage = String(rawVal || 'Applied');
+            const stageColors = {
+                Joined: 'bg-teal-50 text-teal-800 border-teal-200',
+                Offered: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                Accepted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                Shortlisted: 'bg-blue-50 text-blue-800 border-blue-200',
+                Interview: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                Applied: 'bg-slate-100 text-slate-700 border-slate-200',
+                'On Hold': 'bg-amber-50 text-amber-800 border-amber-200',
+                'Position Hold': 'bg-amber-50 text-amber-800 border-amber-200',
+                Withdrawn: 'bg-orange-50 text-orange-800 border-orange-200',
+                Rejected: 'bg-rose-50 text-rose-800 border-rose-200',
+            };
+            const stageOptions = ['Applied', 'Shortlisted', 'Interview', 'Offered', 'Joined', 'On Hold', 'Position Hold', 'Withdrawn', 'Rejected'];
+            if (!stageOptions.includes(currentStage)) stageOptions.unshift(currentStage);
+            return (<select value={currentStage} onClick={(e) => e.stopPropagation()} onChange={(e) => {
+                e.stopPropagation();
+                onQuickStageChange(record, e.target.value);
+            }} className={`text-[11px] font-semibold px-2 py-1 rounded-full border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 ${stageColors[currentStage] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                {stageOptions.map(st => (<option key={st} value={st}>{st}</option>))}
+              </select>);
         }
         // Status / Enum Badge
         if (col.type === 'enum' || col.options) {

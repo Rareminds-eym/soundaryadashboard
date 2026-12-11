@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink, Copy, Check, FileText, Building2, Briefcase, MapPin, IndianRupee, Calendar, CheckCircle2, Sparkles, BookOpen, GraduationCap, Edit3, Video } from 'lucide-react';
+import { X, ExternalLink, Copy, Check, FileText, Building2, Briefcase, MapPin, IndianRupee, Calendar, CheckCircle2, Sparkles, BookOpen, GraduationCap, Edit3, Video, Trash2 } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { RecordFormModal } from './RecordFormModal';
 import { VideoResumeModal } from './FilePreviewModal';
 import { formatINR } from '@/utils/formatters';
-export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportunities = [], allStudents = [], allStudentFiles = [], allCompanies = [], userRole, onEditRecord, onCreateCompany, onStudentClick, onRelatedClick, }) => {
+export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportunities = [], allStudents = [], allStudentFiles = [], allCompanies = [], userRole, onEditRecord, onDeleteRecord, onCreateCompany, onStudentClick, onRelatedClick, }) => {
     const [copiedKey, setCopiedKey] = React.useState(null);
     const [isEditOpen, setIsEditOpen] = React.useState(false);
     const [activeVideoRecord, setActiveVideoRecord] = React.useState(null);
@@ -399,6 +399,14 @@ export const RecordDrawer = ({ isOpen, onClose, record, moduleConfig, allOpportu
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
               <span>{moduleConfig.columns.length} Total Excel Fields Represented</span>
               <div className="flex items-center gap-2">
+                {!isReadOnly && onDeleteRecord && (<button onClick={() => {
+                    if (window.confirm(`Delete record "${primaryValue}" from ${moduleConfig.title}? This cannot be undone.`)) {
+                        onDeleteRecord(moduleConfig.id, moduleConfig.primaryId, primaryValue);
+                    }
+                }} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold rounded-lg shadow-xs transition-colors cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5"/>
+                    <span>Delete</span>
+                  </button>)}
                 {!isReadOnly && onEditRecord && (<button onClick={() => setIsEditOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer">
                     <Edit3 className="w-3.5 h-3.5"/>
                     <span>Edit Record</span>

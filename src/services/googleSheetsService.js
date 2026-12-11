@@ -136,20 +136,8 @@ export async function syncAllFromGoogleSheets(spreadsheetId = DEFAULT_SPREADSHEE
                                 newDb[dbKey] = Array.from(fileMap.values());
                             }
                             else if (dbKey === 'applications') {
-                                const appMap = new Map();
-                                (initialDatabase.applications || []).forEach((a) => {
-                                    if (a['Application ID'])
-                                        appMap.set(a['Application ID'], a);
-                                });
-                                (currentDb.applications || []).forEach((a) => {
-                                    if (a['Application ID'])
-                                        appMap.set(a['Application ID'], a);
-                                });
-                                (rows.forEach((r) => {
-                                    if (r['Application ID'])
-                                        appMap.set(r['Application ID'], r);
-                                }));
-                                newDb[dbKey] = Array.from(appMap.values());
+                                // Treat live Google Sheet as the source of truth for SIMS Applications
+                                newDb[dbKey] = rows;
                             }
                             else if (dbKey === 'students') {
                                 const studentMap = new Map();
@@ -278,23 +266,31 @@ export async function syncAllFromGoogleSheets(spreadsheetId = DEFAULT_SPREADSHEE
     };
 }
 // ── Two-Way Write Operations (Portal -> Google Sheet) ─────────────────────────
-async function sendPostToWebApp(payload) {
+let writeQueue = Promise.resolve();
+let lastLocalWriteAt = 0;
+
+function sendPostToWebApp(payload) {
     const url = getWebAppUrl();
     if (!url)
-        return false;
-    try {
-        await fetch(url, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload),
-        });
-        return true;
-    }
-    catch (err) {
-        console.warn('[GoogleSheets] Write sync error:', err);
-        return false;
-    }
+        return Promise.resolve(false);
+    lastLocalWriteAt = Date.now();
+    const task = writeQueue.then(async () => {
+        try {
+            await fetch(url, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload),
+            });
+            return true;
+        }
+        catch (err) {
+            console.warn('[GoogleSheets] Write sync error:', err);
+            return false;
+        }
+    });
+    writeQueue = task.catch(() => false);
+    return task;
 }
 const GSYNC_VERSION_KEY = 'rareminds_gsheet_synced_version';
 let autoSyncInProgress = false;
@@ -367,14 +363,20 @@ export async function pushAllPortalDataToGoogleSheet() {
 }
 
 /**
- * Automatically pull latest data from Google Sheets on startup (Google Sheet = source of truth).
+ * Automatically pull latest data from Google Sheets (Google Sheet = source of truth).
+ * Skips if a local write happened recently or while the pull was in flight.
  */
 export async function autoPullFromGoogleSheets() {
     if (autoSyncInProgress)
         return null;
+    if (Date.now() - lastLocalWriteAt < 10000)
+        return null;
+    const writeSnapshot = lastLocalWriteAt;
     try {
         autoSyncInProgress = true;
         const res = await syncAllFromGoogleSheets();
+        if (lastLocalWriteAt !== writeSnapshot)
+            return null;
         return res?.success && res?.updatedDb ? res.updatedDb : null;
     }
     catch {

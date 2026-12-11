@@ -319,6 +319,12 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             return false;
           }
         }
+        else if (quickCategoryFilter.startsWith('OPP:')) {
+          const oppId = quickCategoryFilter.replace('OPP:', '').trim();
+          if (record['Opportunity ID'] !== oppId) {
+            return false;
+          }
+        }
         else if (quickCategoryFilter === 'CAREER_PENDING') {
           if (record['Review Date'] && record['Recommended Role']) {
             return false;
@@ -820,9 +826,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             { company: 'K3A Technologies', role: 'IT Recruiter', bg: 'bg-teal-50/70', border: 'border-teal-100', text: 'text-teal-900', num: 'text-teal-700', sub: 'text-teal-600/90' },
             { company: 'Varicash', role: 'Full Stack Development Intern', bg: 'bg-blue-50/70', border: 'border-blue-100', text: 'text-blue-900', num: 'text-blue-700', sub: 'text-blue-600/90' },
           ];
-          const knownSet = new Set(baseCompanies.map(c => c.company));
-          knownSet.add('PFC');
-          knownSet.add('Not Mapped');
+          const styleByCompany = new Map(baseCompanies.map(c => [c.company.toLowerCase(), c]));
           const palette = [
             { bg: 'bg-emerald-50/70', border: 'border-emerald-100', text: 'text-emerald-900', num: 'text-emerald-700', sub: 'text-emerald-600/90' },
             { bg: 'bg-indigo-50/70', border: 'border-indigo-100', text: 'text-indigo-900', num: 'text-indigo-700', sub: 'text-indigo-600/90' },
@@ -830,16 +834,92 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             { bg: 'bg-sky-50/70', border: 'border-sky-100', text: 'text-sky-900', num: 'text-sky-700', sub: 'text-sky-600/90' },
           ];
           let extraIdx = 0;
-          const dynamicCompanies = [...baseCompanies];
-          // 1. Auto-include any company from applications
+          const getStyle = (companyName) => {
+            const key = String(companyName || '').toLowerCase();
+            if (key === 'pfc') return styleByCompany.get('plastics for change');
+            return styleByCompany.get(key) || palette[extraIdx++ % palette.length];
+          };
+
+          const cards = [];
+          const seenOppIds = new Set();
+          const appCountByOppId = new Map();
+          const firstAppByOppId = new Map();
+          const appsCompanySet = new Set();
+          const companyNameById = new Map(
+            allCompanies.map(c => [c['Company ID'], c['Company Name']]).filter(([id, name]) => id && name)
+          );
           data.forEach(a => {
+            const oid = a['Opportunity ID'];
+            if (oid) {
+              appCountByOppId.set(oid, (appCountByOppId.get(oid) || 0) + 1);
+              if (!firstAppByOppId.has(oid)) firstAppByOppId.set(oid, a);
+            }
+            const cn = String(a['Company Name'] || '').trim().toLowerCase();
+            if (cn && cn !== 'not mapped') appsCompanySet.add(cn);
+          });
+
+          // 0. Merge all Rareminds opportunities into a single Rareminds card if any Rareminds apps exist
+          if (appsCompanySet.has('rareminds')) {
+            cards.push({
+              key: 'COMPANY:Rareminds',
+              oppId: null,
+              mergeAllForCompany: true,
+              company: 'Rareminds',
+              role: 'Talent Solutions & BD',
+              ...getStyle('Rareminds'),
+            });
+          }
+
+          // 1. Add 1 card per JD / Opportunity (only opportunities with at least 1 application; Rareminds merged above)
+          allOpportunities.forEach(opp => {
+            const oppId = opp['Opportunity ID'];
+            if (!oppId || seenOppIds.has(oppId)) return;
+            const hasApps = (appCountByOppId.get(oppId) || 0) > 0;
+            if (!hasApps) return;
+            const fallbackApp = firstAppByOppId.get(oppId);
+            const compName = opp['Company Name'] || companyNameById.get(opp['Company ID']) || fallbackApp?.['Company Name'] || 'Unknown Company';
+            if (String(compName).trim().toLowerCase() === 'rareminds') return;
+            seenOppIds.add(oppId);
+            cards.push({
+              key: `OPP:${oppId}`,
+              oppId,
+              company: compName,
+              role: opp['Role Title'] || opp['Job Role'] || fallbackApp?.['Role Title'] || fallbackApp?.['Role'] || `Drive ${oppId}`,
+              oppStatus: opp['Opportunity Status'],
+              ...getStyle(compName),
+            });
+          });
+
+          // 2. Include any application whose Opportunity ID or Company wasn't in allOpportunities
+          const seenFallback = new Set();
+          data.forEach(a => {
+            const oid = a['Opportunity ID'];
             const comp = a['Company Name'];
-            if (comp && !knownSet.has(comp)) {
-              knownSet.add(comp);
-              const style = palette[extraIdx++ % palette.length];
-              dynamicCompanies.push({ company: comp, role: a['Role Title'] || a['Role'] || 'Campus Placement Drive', ...style });
+            if (String(comp || '').trim().toLowerCase() === 'rareminds') return;
+            if (oid && seenOppIds.has(oid)) return;
+            if (oid) {
+              seenOppIds.add(oid);
+              cards.push({
+                key: `OPP:${oid}`,
+                oppId: oid,
+                company: comp || 'Unknown Company',
+                role: a['Role Title'] || a['Role'] || 'Campus Placement Drive',
+                ...getStyle(comp),
+              });
+              return;
+            }
+            if (comp && comp !== 'Not Mapped' && !seenFallback.has(comp)) {
+              seenFallback.add(comp);
+              cards.push({
+                key: `COMPANY:${comp}`,
+                oppId: null,
+                company: comp,
+                role: a['Role Title'] || a['Role'] || 'Campus Placement Drive',
+                ...getStyle(comp),
+              });
             }
           });
+
           // Pre-index applicationHistory stage transitions per Application ID
           const historyByAppId = new Map();
           allApplicationHistory.forEach(h => {
@@ -854,16 +934,18 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             const hist = historyByAppId.get(app['Application ID']);
             return hist ? stages.some(s => hist.has(s)) : false;
           };
-          return dynamicCompanies.map(item => ({ ...item, _hasReachedStage: hasReachedStage }));
+          return cards.map(item => ({ ...item, _hasReachedStage: hasReachedStage }));
         })().map(item => {
           const hasReachedStage = item._hasReachedStage;
-          const isSelected = quickCategoryFilter === `COMPANY:${item.company}` || (item.company === 'Plastics for Change' && quickCategoryFilter === 'COMPANY:PFC');
-          const compApps = data.filter(a => a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC'));
-          if (compApps.length === 0)
-            return null;
+          const filterKey = item.oppId ? `OPP:${item.oppId}` : `COMPANY:${item.company}`;
+          const isSelected = quickCategoryFilter === filterKey;
+          const compApps = item.mergeAllForCompany
+            ? data.filter(a => String(a['Company Name'] || '').trim().toLowerCase() === item.company.toLowerCase())
+            : item.oppId
+              ? data.filter(a => a['Opportunity ID'] === item.oppId)
+              : data.filter(a => !a['Opportunity ID'] && (a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC')));
           const compRecord = allCompanies.find(c => String(c['Company Name'] || '').toLowerCase() === item.company.toLowerCase());
-          const compOpps = allOpportunities.filter(o => String(o['Company Name'] || '').toLowerCase() === item.company.toLowerCase());
-          const isCompanyOnHold = compRecord?.['Relationship Status'] === 'Position Hold' || compOpps.some(o => o['Opportunity Status'] === 'Position Hold');
+          const isCompanyOnHold = compRecord?.['Relationship Status'] === 'Position Hold' || item.oppStatus === 'Position Hold';
           const totalApplied = compApps.length;
           const joinedCount = compApps.filter(a => hasReachedStage(a, ['Joined']) || a['Final Outcome'] === 'Joined').length;
           const offeredCount = compApps.filter(a => hasReachedStage(a, ['Offered', 'Accepted', 'Joined'])).length;
@@ -873,7 +955,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           const positionHoldAppsCount = compApps.filter(a => a['Current Stage'] === 'Position Hold' || a['Final Outcome'] === 'Position Hold').length;
           const rejectedCount = compApps.filter(a => (a['Current Stage'] === 'Rejected' || a['Final Outcome'] === 'Rejected') && a['Current Stage'] !== 'Withdrawn' && a['Final Outcome'] !== 'Withdrawn').length;
 
-          return (<div key={item.company} onClick={() => setQuickCategoryFilter(prev => prev === `COMPANY:${item.company}` ? null : `COMPANY:${item.company}`)} className={`p-3.5 rounded-xl border ${item.bg} ${item.border} cursor-pointer hover:shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all ${isSelected ? 'ring-2 ring-blue-600 ring-offset-1 shadow-md scale-[1.01]' : ''}`} title={`Filter by ${item.company} (${totalApplied} Applied: ${joinedCount} Joined, ${offeredCount} Offered, ${shortlistedCount} Shortlisted, ${interviewCount} Interview, ${withdrawnCount} Withdrawn, ${rejectedCount} Rejected)`}>
+          return (<div key={item.key} onClick={() => setQuickCategoryFilter(prev => prev === filterKey ? null : filterKey)} className={`p-3.5 rounded-xl border ${item.bg} ${item.border} cursor-pointer hover:shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all ${isSelected ? 'ring-2 ring-blue-600 ring-offset-1 shadow-md scale-[1.01]' : ''}`} title={`Filter by ${item.company} — ${item.role}${item.oppId ? ` (${item.oppId})` : ''} (${totalApplied} Applied: ${joinedCount} Joined, ${offeredCount} Offered, ${shortlistedCount} Shortlisted, ${interviewCount} Interview, ${withdrawnCount} Withdrawn, ${rejectedCount} Rejected)`}>
             <div className="flex items-center justify-between gap-1">
               <span className={`text-xs font-bold ${item.text} truncate`}>{item.company}</span>
               <div className="flex items-center gap-1 shrink-0">
@@ -1234,6 +1316,11 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           {quickCategoryFilter === 'TRACK:TECH' && 'Cloud, AI & Tech Governance Track Candidates'}
           {quickCategoryFilter.startsWith('STREAM:') && (moduleConfig.id === 'applications' ? `${quickCategoryFilter.replace('STREAM:', '')} Stream Candidates (${filteredData.length} Applications)` : `Companies Mapped to ${quickCategoryFilter.replace('STREAM:', '')} Stream (${filteredData.length} Companies)`)}
           {quickCategoryFilter.startsWith('COMPANY:') && `${quickCategoryFilter.replace('COMPANY:', '')} Shortlisted Candidates (${filteredData.length} Records)`}
+          {quickCategoryFilter.startsWith('OPP:') && (() => {
+            const oppId = quickCategoryFilter.replace('OPP:', '').trim();
+            const opp = allOpportunities.find(o => o['Opportunity ID'] === oppId);
+            return `${opp ? `${opp['Company Name'] || ''} — ${opp['Role Title'] || oppId}` : oppId} (${filteredData.length} Records)`;
+          })()}
         </span>
         <span className="text-blue-600 font-medium">Showing {filteredData.length} of {data.length} records</span>
       </div>
@@ -1282,12 +1369,32 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           }} className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
             Apply to {selectedRowIds.length} Row{selectedRowIds.length > 1 ? 's' : ''}
           </button>
+          {onDeleteRecord && (
+            <button type="button" onClick={() => {
+              if (window.confirm(`Delete ${selectedRowIds.length} selected application(s) from ${moduleConfig.title}? This cannot be undone.`)) {
+                selectedRowIds.forEach(id => onDeleteRecord(moduleConfig.id, moduleConfig.primaryId, id));
+                setToastMessage(`Deleted ${selectedRowIds.length} record(s)`);
+                setSelectedRowIds([]);
+              }
+            }} className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+              Delete Selected
+            </button>
+          )}
         </div>
       </div>
     )}
 
     {/* Main View: Standard Full-Field Data Table */}
-    {viewMode === 'table' && (<DataTable columns={moduleConfig.columns} visibleColumns={visibleColumns} data={filteredData} primaryKey={moduleConfig.primaryId} defaultSortKey={moduleConfig.id === 'applications' ? 'Current Stage' : (['opportunities', 'assessment-attempts', 'assessment-scores'].includes(moduleConfig.id) ? null : moduleConfig.primaryId)} defaultSortDirection="asc" allStudents={allStudents} allOpportunities={allOpportunities} onRowClick={onRowClick} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick} onEditRow={isReadOnly ? undefined : handleEditRow} onDeleteRow={isReadOnly ? undefined : handleDeleteRow} onFilePreview={moduleConfig.id === 'student-files' ? (rec) => setPreviewFile(rec) : undefined} moduleTitle={moduleConfig.title} selectedIds={selectedRowIds} onSelectionChange={moduleConfig.id === 'applications' && !isReadOnly ? setSelectedRowIds : undefined} />)}
+    {viewMode === 'table' && (<DataTable columns={moduleConfig.columns} visibleColumns={visibleColumns} data={filteredData} primaryKey={moduleConfig.primaryId} defaultSortKey={moduleConfig.id === 'applications' ? 'Current Stage' : (['opportunities', 'assessment-attempts', 'assessment-scores'].includes(moduleConfig.id) ? null : moduleConfig.primaryId)} defaultSortDirection="asc" allStudents={allStudents} allOpportunities={allOpportunities} onRowClick={onRowClick} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick} onEditRow={isReadOnly ? undefined : handleEditRow} onDeleteRow={isReadOnly ? undefined : handleDeleteRow} onFilePreview={moduleConfig.id === 'student-files' ? (rec) => setPreviewFile(rec) : undefined} onQuickStageChange={moduleConfig.id === 'applications' && !isReadOnly && onEditRecord ? (rec, newStage) => {
+      const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+      const updates = { 'Current Stage': newStage, 'Stage Updated On': todayStr };
+      if (newStage === 'Joined') updates['Final Outcome'] = 'Joined';
+      else if (newStage === 'Rejected') updates['Final Outcome'] = 'Rejected';
+      else if (newStage === 'Withdrawn') updates['Final Outcome'] = 'Withdrawn';
+      else if (newStage === 'Position Hold') updates['Final Outcome'] = 'Position Hold';
+      onEditRecord(moduleConfig.id, moduleConfig.primaryId, rec[moduleConfig.primaryId], updates);
+      setToastMessage(`${rec['Student Name'] || rec[moduleConfig.primaryId]} → ${newStage}`);
+    } : undefined} moduleTitle={moduleConfig.title} selectedIds={selectedRowIds} onSelectionChange={moduleConfig.id === 'applications' && !isReadOnly ? setSelectedRowIds : undefined} />)}
 
     {/* Opportunities Card Grid View */}
     {viewMode === 'cards' && moduleConfig.id === 'opportunities' && (<div className="space-y-6">
