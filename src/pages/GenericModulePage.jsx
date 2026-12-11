@@ -858,17 +858,27 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             if (cn && cn !== 'not mapped') appsCompanySet.add(cn);
           });
 
-          // 1. Add 1 card per JD / Opportunity (all opportunities with apps + Open/Position Hold JDs for active SIMS drive companies)
+          // 0. Merge all Rareminds opportunities into a single Rareminds card if any Rareminds apps exist
+          if (appsCompanySet.has('rareminds')) {
+            cards.push({
+              key: 'COMPANY:Rareminds',
+              oppId: null,
+              mergeAllForCompany: true,
+              company: 'Rareminds',
+              role: 'Talent Solutions & BD',
+              ...getStyle('Rareminds'),
+            });
+          }
+
+          // 1. Add 1 card per JD / Opportunity (only opportunities with at least 1 application; Rareminds merged above)
           allOpportunities.forEach(opp => {
             const oppId = opp['Opportunity ID'];
             if (!oppId || seenOppIds.has(oppId)) return;
+            const hasApps = (appCountByOppId.get(oppId) || 0) > 0;
+            if (!hasApps) return;
             const fallbackApp = firstAppByOppId.get(oppId);
             const compName = opp['Company Name'] || companyNameById.get(opp['Company ID']) || fallbackApp?.['Company Name'] || 'Unknown Company';
-            const compLower = String(compName).trim().toLowerCase();
-            const hasApps = (appCountByOppId.get(oppId) || 0) > 0;
-            const isActiveSimsCompany = appsCompanySet.has(compLower) || styleByCompany.has(compLower);
-            const isOpenCampusDrive = isActiveSimsCompany && ['Open', 'Position Hold'].includes(opp['Opportunity Status'] || 'Open');
-            if (!hasApps && !isOpenCampusDrive) return;
+            if (String(compName).trim().toLowerCase() === 'rareminds') return;
             seenOppIds.add(oppId);
             cards.push({
               key: `OPP:${oppId}`,
@@ -885,6 +895,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           data.forEach(a => {
             const oid = a['Opportunity ID'];
             const comp = a['Company Name'];
+            if (String(comp || '').trim().toLowerCase() === 'rareminds') return;
             if (oid && seenOppIds.has(oid)) return;
             if (oid) {
               seenOppIds.add(oid);
@@ -928,9 +939,11 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           const hasReachedStage = item._hasReachedStage;
           const filterKey = item.oppId ? `OPP:${item.oppId}` : `COMPANY:${item.company}`;
           const isSelected = quickCategoryFilter === filterKey;
-          const compApps = item.oppId
-            ? data.filter(a => a['Opportunity ID'] === item.oppId)
-            : data.filter(a => !a['Opportunity ID'] && (a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC')));
+          const compApps = item.mergeAllForCompany
+            ? data.filter(a => String(a['Company Name'] || '').trim().toLowerCase() === item.company.toLowerCase())
+            : item.oppId
+              ? data.filter(a => a['Opportunity ID'] === item.oppId)
+              : data.filter(a => !a['Opportunity ID'] && (a['Company Name'] === item.company || (item.company === 'Plastics for Change' && a['Company Name'] === 'PFC')));
           const compRecord = allCompanies.find(c => String(c['Company Name'] || '').toLowerCase() === item.company.toLowerCase());
           const isCompanyOnHold = compRecord?.['Relationship Status'] === 'Position Hold' || item.oppStatus === 'Position Hold';
           const totalApplied = compApps.length;
@@ -1372,7 +1385,16 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
     )}
 
     {/* Main View: Standard Full-Field Data Table */}
-    {viewMode === 'table' && (<DataTable columns={moduleConfig.columns} visibleColumns={visibleColumns} data={filteredData} primaryKey={moduleConfig.primaryId} defaultSortKey={moduleConfig.id === 'applications' ? 'Current Stage' : (['opportunities', 'assessment-attempts', 'assessment-scores'].includes(moduleConfig.id) ? null : moduleConfig.primaryId)} defaultSortDirection="asc" allStudents={allStudents} allOpportunities={allOpportunities} onRowClick={onRowClick} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick} onEditRow={isReadOnly ? undefined : handleEditRow} onDeleteRow={isReadOnly ? undefined : handleDeleteRow} onFilePreview={moduleConfig.id === 'student-files' ? (rec) => setPreviewFile(rec) : undefined} moduleTitle={moduleConfig.title} selectedIds={selectedRowIds} onSelectionChange={moduleConfig.id === 'applications' && !isReadOnly ? setSelectedRowIds : undefined} />)}
+    {viewMode === 'table' && (<DataTable columns={moduleConfig.columns} visibleColumns={visibleColumns} data={filteredData} primaryKey={moduleConfig.primaryId} defaultSortKey={moduleConfig.id === 'applications' ? 'Current Stage' : (['opportunities', 'assessment-attempts', 'assessment-scores'].includes(moduleConfig.id) ? null : moduleConfig.primaryId)} defaultSortDirection="asc" allStudents={allStudents} allOpportunities={allOpportunities} onRowClick={onRowClick} onStudentClick={onStudentClick} onRelatedClick={onRelatedClick} onEditRow={isReadOnly ? undefined : handleEditRow} onDeleteRow={isReadOnly ? undefined : handleDeleteRow} onFilePreview={moduleConfig.id === 'student-files' ? (rec) => setPreviewFile(rec) : undefined} onQuickStageChange={moduleConfig.id === 'applications' && !isReadOnly && onEditRecord ? (rec, newStage) => {
+      const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+      const updates = { 'Current Stage': newStage, 'Stage Updated On': todayStr };
+      if (newStage === 'Joined') updates['Final Outcome'] = 'Joined';
+      else if (newStage === 'Rejected') updates['Final Outcome'] = 'Rejected';
+      else if (newStage === 'Withdrawn') updates['Final Outcome'] = 'Withdrawn';
+      else if (newStage === 'Position Hold') updates['Final Outcome'] = 'Position Hold';
+      onEditRecord(moduleConfig.id, moduleConfig.primaryId, rec[moduleConfig.primaryId], updates);
+      setToastMessage(`${rec['Student Name'] || rec[moduleConfig.primaryId]} → ${newStage}`);
+    } : undefined} moduleTitle={moduleConfig.title} selectedIds={selectedRowIds} onSelectionChange={moduleConfig.id === 'applications' && !isReadOnly ? setSelectedRowIds : undefined} />)}
 
     {/* Opportunities Card Grid View */}
     {viewMode === 'cards' && moduleConfig.id === 'opportunities' && (<div className="space-y-6">
