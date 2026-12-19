@@ -10,7 +10,7 @@ import { loadDatabase, saveDatabase, sanitizeDatabase, SCHEMA_VERSION } from '@/
 export const DEFAULT_SPREADSHEET_ID = '1YvkSqmwgsboaKBmesFWmAArzWdgYgpf04DoyJOyBth8';
 export const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${DEFAULT_SPREADSHEET_ID}/edit?usp=sharing`;
 export const WEBAPP_STORAGE_KEY = 'rareminds_google_webapp_url';
-export const DEFAULT_WEBAPP_URL = 'https://script.google.com/a/macros/rareminds.in/s/AKfycbzXQyoMC1eGKNj_31WGVulHBnJM5P5-SdwoB6jNPjZBVXV7EkCE8I6ESLvPRwA28EpI/exec';
+export const DEFAULT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzXQyoMC1eGKNj_31WGVulHBnJM5P5-SdwoB6jNPjZBVXV7EkCE8I6ESLvPRwA28EpI/exec';
 export const SHEET_MAPPINGS = [
     { sheetName: 'Students', dbKey: 'students' },
     { sheetName: 'Career Profiles', dbKey: 'careerProfiles' },
@@ -30,7 +30,7 @@ export const SHEET_MAPPINGS = [
 export function getWebAppUrl() {
     try {
         const stored = localStorage.getItem(WEBAPP_STORAGE_KEY);
-        if (!stored || stored.includes('AKfycbzMEow') || stored.includes('AKfycbxdJFDx')) {
+        if (!stored || stored.includes('AKfycbzMEow') || stored.includes('AKfycbxdJFDx') || stored.includes('/a/macros/rareminds.in/')) {
             localStorage.setItem(WEBAPP_STORAGE_KEY, DEFAULT_WEBAPP_URL);
             return DEFAULT_WEBAPP_URL;
         }
@@ -278,12 +278,20 @@ function sendPostToWebApp(payload) {
     pendingWritesCount++;
     const task = writeQueue.then(async () => {
         try {
-            await fetch(url, {
+            const res = await fetch(url, {
                 method: 'POST',
-                mode: 'no-cors',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload),
             });
+            if (!res.ok) {
+                console.warn('[GoogleSheets] Write HTTP error:', res.status);
+                return false;
+            }
+            const json = await res.json().catch(() => null);
+            if (json && json.success === false) {
+                console.warn('[GoogleSheets] Write rejected by Apps Script:', json.error || json);
+                return false;
+            }
             lastLocalWriteAt = Date.now();
             return true;
         }
@@ -375,7 +383,7 @@ export async function pushAllPortalDataToGoogleSheet() {
 export async function autoPullFromGoogleSheets() {
     if (autoSyncInProgress || pendingWritesCount > 0)
         return null;
-    if (Date.now() - lastLocalWriteAt < 3000)
+    if (Date.now() - lastLocalWriteAt < 8000)
         return null;
     const writeSnapshot = lastLocalWriteAt;
     try {
@@ -393,22 +401,34 @@ export async function autoPullFromGoogleSheets() {
     }
 }
 /**
- * Sync single record creation to Google Sheet
+ * Sync single record creation to Google Sheet (falls back to full tab pushAll if single-row fails)
  */
-export function syncRecordCreationToGoogleSheet(module, record) {
-    sendPostToWebApp({ action: 'createRecord', module, record }).catch(() => { });
+export function syncRecordCreationToGoogleSheet(module, record, recordsOverride) {
+    sendPostToWebApp({ action: 'createRecord', module, record }).then(ok => {
+        if (!ok && Array.isArray(recordsOverride)) {
+            syncBulkImportToGoogleSheet(module, recordsOverride);
+        }
+    }).catch(() => { });
 }
 /**
- * Sync single record update to Google Sheet
+ * Sync single record update to Google Sheet (falls back to full tab pushAll if single-row fails)
  */
-export function syncRecordUpdateToGoogleSheet(module, primaryId, primaryValue, updates) {
-    sendPostToWebApp({ action: 'updateRecord', module, primaryId, primaryValue, updates }).catch(() => { });
+export function syncRecordUpdateToGoogleSheet(module, primaryId, primaryValue, updates, recordsOverride) {
+    sendPostToWebApp({ action: 'updateRecord', module, primaryId, primaryValue, updates }).then(ok => {
+        if (!ok && Array.isArray(recordsOverride)) {
+            syncBulkImportToGoogleSheet(module, recordsOverride);
+        }
+    }).catch(() => { });
 }
 /**
- * Sync record deletion to Google Sheet
+ * Sync record deletion to Google Sheet (falls back to full tab pushAll if single-row fails)
  */
-export function syncRecordDeletionToGoogleSheet(module, primaryId, primaryValue) {
-    sendPostToWebApp({ action: 'deleteRecord', module, primaryId, primaryValue }).catch(() => { });
+export function syncRecordDeletionToGoogleSheet(module, primaryId, primaryValue, recordsOverride) {
+    sendPostToWebApp({ action: 'deleteRecord', module, primaryId, primaryValue }).then(ok => {
+        if (!ok && Array.isArray(recordsOverride)) {
+            syncBulkImportToGoogleSheet(module, recordsOverride);
+        }
+    }).catch(() => { });
 }
 /**
  * Sync bulk import to Google Sheet by pushing the updated module tab
