@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, IndianRupee, TrendingUp, ArrowRight, Filter, Code2, Target, Layers, Check, X, Search, ExternalLink } from 'lucide-react';
+import { Users, IndianRupee, TrendingUp, ArrowRight, Filter, Code2, Target, Layers, Check, X, Search, ExternalLink, Shield } from 'lucide-react';
 import { KPICard } from '@/components/common/KPICard';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { initialDatabase } from '@/data/mockData';
@@ -78,7 +78,8 @@ const STREAM_CONFIGS = [
     icon: Code2,
   },
 ];
-export const DashboardPage = ({ db, onNavigateModule, onStudentClick, }) => {
+export const DashboardPage = ({ db, userRole, onNavigateModule, onStudentClick, }) => {
+  const isAdmin = userRole === 'RAREMINDS_ADMIN';
   const [programmeFilter, setProgrammeFilter] = useState('All');
   const [streamFilter, setStreamFilter] = useState('All');
   // Fallback to initialDatabase if state ever has empty/uninitialized arrays
@@ -382,6 +383,19 @@ export const DashboardPage = ({ db, onNavigateModule, onStudentClick, }) => {
         }} className="text-xs text-rose-600 font-semibold hover:underline px-2">
           Reset Filters
         </button>)}
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => onNavigateModule('offer-tracker')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            title="Admin Only: Open Student Offer & Interview Tracker"
+          >
+            <Shield className="w-3.5 h-3.5" />
+            <span>Offer &amp; Interview Tracker</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
 
@@ -637,6 +651,7 @@ export const DashboardPage = ({ db, onNavigateModule, onStudentClick, }) => {
         </div>
       </div>
     </div>
+
     {/* Funnel Filtered Candidates Modal */}
     <AnimatePresence>
       {selectedFunnelStep && (<div className="fixed inset-0 z-50 flex items-center justify-center p-4">
