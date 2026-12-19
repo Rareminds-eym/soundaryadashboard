@@ -693,14 +693,20 @@ export const RecordFormModal = ({
       if (moduleConfig.id === 'applications' && key === 'Current Stage') {
         if (value === 'Rejected') {
           next['Final Outcome'] = 'Rejected';
-        } else if (value === 'On Hold') {
-          if (next['Final Outcome'] === 'Rejected') {
+        } else if (value === 'Withdrawn') {
+          next['Final Outcome'] = 'Withdrawn';
+        } else if (value === 'Joined') {
+          next['Final Outcome'] = 'Joined';
+        } else if (value === 'Position Hold') {
+          next['Final Outcome'] = 'Position Hold';
+        } else if (['Applied', 'Shortlisted', 'Interview', 'Assessment', 'Screening', 'Offered', 'On Hold'].includes(value)) {
+          if (['Rejected', 'Withdrawn', 'Position Hold', 'Joined', ''].includes(next['Final Outcome'] || '')) {
             next['Final Outcome'] = 'Ongoing';
           }
-        } else if (['Applied', 'Shortlisted', 'Interview', 'Assessment', 'Screening', 'Offered'].includes(value)) {
-          if (next['Final Outcome'] === 'Rejected' || !next['Final Outcome']) {
-            next['Final Outcome'] = 'Ongoing';
-          }
+        }
+      } else if (moduleConfig.id === 'applications' && key === 'Final Outcome') {
+        if (value === 'Rejected' || value === 'Withdrawn' || value === 'Joined' || value === 'Position Hold') {
+          next['Current Stage'] = value;
         }
       }
       return next;
