@@ -6,6 +6,7 @@ import { GenericModulePage } from '@/pages/GenericModulePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage';
+import { AdminOfferInterviewTracker } from '@/components/common/AdminOfferInterviewTracker';
 import { initialDatabase, MODULE_DATA_KEY_MAP } from '@/data/mockData';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { loadDatabase, saveDatabase, resetDatabase, createRecord, updateRecord, bulkUpdateRecords, deleteRecord, bulkImport, upsertAttendanceMatrixRecord, createAttendanceSessionColumn, } from '@/services/dataService';
@@ -346,10 +347,36 @@ export const App = () => {
     // ── Page Renderer ─────────────────────────────────────────────────────────
     const renderCurrentPage = () => {
         if (currentRoute === 'dashboard' || currentRoute === 'start-here' || currentRoute === 'assessment-scores') {
-            return (<DashboardPage db={db} onNavigateModule={navigate} onStudentClick={handleStudentClick} />);
+            return (<DashboardPage db={db} userRole={session.user.role} onNavigateModule={navigate} onStudentClick={handleStudentClick} />);
         }
         if (currentRoute === 'student-360') {
             return (<Student360Page studentId={selectedStudentId} db={db} onBack={() => navigate('students')} onNavigateModule={navigate} allStudents={db.students} onStudentChange={handleStudentClick} />);
+        }
+        if (currentRoute === 'offer-tracker') {
+            if (session.user.role !== 'RAREMINDS_ADMIN') {
+                return (<AccessDeniedPage onGoBack={() => navigate('dashboard')} userRole={session.user.role} />);
+            }
+            return (
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => navigate('applications')} className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer">
+                                ← Back to SIMS Application
+                            </button>
+                            <button type="button" onClick={() => navigate('dashboard')} className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer">
+                                ← Back to Dashboard
+                            </button>
+                        </div>
+                    </div>
+                    <AdminOfferInterviewTracker
+                        students={db.students}
+                        applications={db.applications}
+                        opportunities={db.opportunities}
+                        applicationHistory={db.applicationHistory || []}
+                        onStudentClick={handleStudentClick}
+                    />
+                </div>
+            );
         }
         if (currentRoute === 'settings') {
             if (session.user.role === 'COLLEGE_VIEWER') {
@@ -365,7 +392,7 @@ export const App = () => {
             return (<GenericModulePage key={currentRoute} moduleConfig={moduleConfig} data={records} allStudents={db.students} allStudentFiles={db.studentFiles} allSessions={db.sessions} allAttendance={db.attendance} allCareerProfiles={db.careerProfiles} allAssessmentAttempts={db.assessmentAttempts} allCompanies={db.companies} allOpportunities={db.opportunities} allApplicationHistory={db.applicationHistory || []} userRole={session.user.role} onRowClick={(rec) => handleRowClick(rec, moduleConfig)} onStudentClick={handleStudentClick} onRelatedClick={handleRelatedClick} onUploadClick={() => {
                 setUploadDefaultModule(moduleConfig.id);
                 setIsUploadOpen(true);
-            }} onAddRecord={handleAddRecord} onBulkAddRecords={handleImportSuccess} onEditRecord={handleEditRecord} onBulkUpdateRecords={handleBulkUpdateRecords} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn} onCreateCompany={handleQuickCreateCompany} />);
+            }} onAddRecord={handleAddRecord} onBulkAddRecords={handleImportSuccess} onEditRecord={handleEditRecord} onBulkUpdateRecords={handleBulkUpdateRecords} onDeleteRecord={handleDeleteRecord} onUpsertAttendance={handleUpsertAttendance} onAddSessionColumn={handleAddSessionColumn} onCreateCompany={handleQuickCreateCompany} onNavigateOfferTracker={() => navigate('offer-tracker')} />);
         }
         return (<div className="py-16 text-center text-slate-500">
             Page not found. <button onClick={() => navigate('dashboard')} className="text-blue-600 underline">Go to Dashboard</button>

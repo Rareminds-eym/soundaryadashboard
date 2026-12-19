@@ -10,9 +10,10 @@ import { AttendanceMatrixView } from '@/components/common/AttendanceMatrixView';
 import { AssessmentGroupedView } from '@/components/common/AssessmentGroupedView';
 import { StudentFilesGroupedView } from '@/components/common/StudentFilesGroupedView';
 import { StudentSubmissionsGroupedView } from '@/components/common/StudentSubmissionsGroupedView';
-import { Table, Calendar as CalendarIcon, Kanban, Clock, LayoutGrid, List, Layers, Building2, MapPin, ExternalLink, ChevronLeft, ChevronRight, Sparkles, Edit3 } from 'lucide-react';
+import { Table, Calendar as CalendarIcon, Kanban, Clock, LayoutGrid, List, Layers, Building2, MapPin, ExternalLink, ChevronLeft, ChevronRight, Sparkles, Edit3, Shield } from 'lucide-react';
+import { AdminOfferInterviewTracker } from '@/components/common/AdminOfferInterviewTracker';
 import { formatINR } from '@/utils/formatters';
-export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStudentFiles = [], allSessions = [], allAttendance = [], allCareerProfiles = [], allAssessmentAttempts = [], allCompanies = [], allOpportunities = [], allApplicationHistory = [], userRole, onRowClick, onStudentClick, onRelatedClick, onUploadClick, onAddRecord, onBulkAddRecords, onEditRecord, onBulkUpdateRecords, onDeleteRecord, onUpsertAttendance, onAddSessionColumn, onCreateCompany, }) => {
+export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStudentFiles = [], allSessions = [], allAttendance = [], allCareerProfiles = [], allAssessmentAttempts = [], allCompanies = [], allOpportunities = [], allApplicationHistory = [], userRole, onRowClick, onStudentClick, onRelatedClick, onUploadClick, onAddRecord, onBulkAddRecords, onEditRecord, onBulkUpdateRecords, onDeleteRecord, onUpsertAttendance, onAddSessionColumn, onCreateCompany, onNavigateOfferTracker, }) => {
   const isReadOnly = userRole === 'COLLEGE_VIEWER';
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,13 +44,16 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
     const searchParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
     const paramFilter = searchParams.get('filter') || searchParams.get('stage');
     setQuickCategoryFilter(paramFilter ? paramFilter.toUpperCase() : null);
-    setViewMode(moduleConfig.id === 'attendance'
-      ? 'matrix'
-      : (moduleConfig.id === 'assessment-attempts' || moduleConfig.id === 'assessment-scores' || moduleConfig.id === 'student-files' || moduleConfig.id === 'student-submissions')
-        ? 'grouped'
-        : moduleConfig.id === 'opportunities'
-          ? 'cards'
-          : 'table');
+    const paramView = searchParams.get('view');
+    setViewMode(moduleConfig.id === 'applications' && userRole === 'RAREMINDS_ADMIN' && paramView === 'offer-tracker'
+      ? 'offer-tracker'
+      : moduleConfig.id === 'attendance'
+        ? 'matrix'
+        : (moduleConfig.id === 'assessment-attempts' || moduleConfig.id === 'assessment-scores' || moduleConfig.id === 'student-files' || moduleConfig.id === 'student-submissions')
+          ? 'grouped'
+          : moduleConfig.id === 'opportunities'
+            ? 'cards'
+            : 'table');
   }, [moduleConfig.id]);
   // Add/Edit Record Modal State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -763,6 +767,11 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           <span className="hidden sm:inline">Pipeline</span>
         </button>)}
 
+        {moduleConfig.id === 'applications' && userRole === 'RAREMINDS_ADMIN' && onNavigateOfferTracker && (<button onClick={onNavigateOfferTracker} className="p-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200" title="Admin Only: Open Student Offer & Interview Tracker">
+          <Shield className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Offer &amp; Interview Tracker</span>
+        </button>)}
+
         {moduleConfig.id === 'application-history' && (<button onClick={() => setViewMode('timeline')} className={`p-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors ${viewMode === 'timeline' ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:text-slate-800'}`} title="Timeline View">
           <Clock className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Timeline</span>
@@ -1354,7 +1363,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
               <option key={st} value={st}>{st}</option>
             ))}
           </select>
-          <input type="text" value={bulkNextAction} onChange={(e) => setBulkNextAction(e.target.value)} placeholder="Optional Next Action (e.g. Interview Scheduling)" className="px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+          <input type="text" value={bulkNextAction} onChange={(e) => setBulkNextAction(e.target.value)} placeholder="Optional Next Action (e.g. Interview Scheduling)" className="px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           <button type="button" onClick={() => {
             const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
             const updates = { 'Current Stage': bulkStage, 'Stage Updated On': todayStr };
@@ -1563,6 +1572,17 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
         </div>))}
       </div>
     </div>)}
+
+    {/* Admin-Only Offer & Interview Tracker View in SIMS Application */}
+    {viewMode === 'offer-tracker' && moduleConfig.id === 'applications' && userRole === 'RAREMINDS_ADMIN' && (
+      <AdminOfferInterviewTracker
+        students={allStudents}
+        applications={data}
+        opportunities={allOpportunities}
+        applicationHistory={allApplicationHistory}
+        onStudentClick={onStudentClick}
+      />
+    )}
 
     {/* Alternative View 2: Pipeline Kanban View for 12 Applications */}
     {viewMode === 'kanban' && moduleConfig.id === 'applications' && (
