@@ -268,12 +268,14 @@ export async function syncAllFromGoogleSheets(spreadsheetId = DEFAULT_SPREADSHEE
 // ── Two-Way Write Operations (Portal -> Google Sheet) ─────────────────────────
 let writeQueue = Promise.resolve();
 let lastLocalWriteAt = 0;
+let pendingWritesCount = 0;
 
 function sendPostToWebApp(payload) {
     const url = getWebAppUrl();
     if (!url)
         return Promise.resolve(false);
     lastLocalWriteAt = Date.now();
+    pendingWritesCount++;
     const task = writeQueue.then(async () => {
         try {
             await fetch(url, {
@@ -282,11 +284,15 @@ function sendPostToWebApp(payload) {
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload),
             });
+            lastLocalWriteAt = Date.now();
             return true;
         }
         catch (err) {
             console.warn('[GoogleSheets] Write sync error:', err);
             return false;
+        }
+        finally {
+            pendingWritesCount = Math.max(0, pendingWritesCount - 1);
         }
     });
     writeQueue = task.catch(() => false);
@@ -367,15 +373,15 @@ export async function pushAllPortalDataToGoogleSheet() {
  * Skips if a local write happened recently or while the pull was in flight.
  */
 export async function autoPullFromGoogleSheets() {
-    if (autoSyncInProgress)
+    if (autoSyncInProgress || pendingWritesCount > 0)
         return null;
-    if (Date.now() - lastLocalWriteAt < 10000)
+    if (Date.now() - lastLocalWriteAt < 3000)
         return null;
     const writeSnapshot = lastLocalWriteAt;
     try {
         autoSyncInProgress = true;
         const res = await syncAllFromGoogleSheets();
-        if (lastLocalWriteAt !== writeSnapshot)
+        if (pendingWritesCount > 0 || lastLocalWriteAt !== writeSnapshot)
             return null;
         return res?.success && res?.updatedDb ? res.updatedDb : null;
     }
@@ -407,11 +413,12 @@ export function syncRecordDeletionToGoogleSheet(module, primaryId, primaryValue)
 /**
  * Sync bulk import to Google Sheet by pushing the updated module tab
  */
-export function syncBulkImportToGoogleSheet(module, _records) {
+export function syncBulkImportToGoogleSheet(module, recordsOverride) {
     const dbKey = MODULE_DATA_KEY_MAP[module] || module;
-    const db = loadDatabase();
-    const list = db[dbKey];
-    if (!Array.isArray(list) || list.length === 0)
+    const list = Array.isArray(recordsOverride) && recordsOverride.length > 0
+        ? recordsOverride
+        : loadDatabase()[dbKey];
+    if (!Array.isArray(list))
         return;
     const normalized = normalizeRecordsForSheet(list);
     sendPostToWebApp({ action: 'pushAll', data: { [dbKey]: normalized } }).catch(() => { });

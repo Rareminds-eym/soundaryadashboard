@@ -12,6 +12,7 @@ export { AuthForbiddenError };
 export const SCHEMA_VERSION = 'v2026.12.10_sync_fix_v83';
 const VERSION_STORAGE_KEY = 'rareminds_portal_schema_version';
 const STORAGE_KEY = 'rareminds_portal_real_db_v83';
+let memoryDb = null;
 // ─── Stream Normalizer Helper ───────────────────────────────────────────────
 export function normalizeStreamName(stream, programme, spec) {
     const s = String(stream || '').trim().toUpperCase();
@@ -274,6 +275,9 @@ export function sanitizeDatabase(database) {
 // ─── Load / Save ─────────────────────────────────────────────────────────────
 /** Load the persisted database from localStorage, or fall back to real populated master data. */
 export function loadDatabase() {
+    if (memoryDb) {
+        return memoryDb;
+    }
     try {
         const storedVersion = localStorage.getItem(VERSION_STORAGE_KEY);
         // If version is outdated or not set, force clean load of real data
@@ -308,6 +312,8 @@ export function loadDatabase() {
 }
 /** Persist the full database snapshot to localStorage. */
 export function saveDatabase(db) {
+    const sanitized = sanitizeDatabase(db);
+    memoryDb = sanitized;
     try {
         // Evict any older database version snapshots to stay comfortably below quota
         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -316,7 +322,6 @@ export function saveDatabase(db) {
                 localStorage.removeItem(k);
             }
         }
-        const sanitized = sanitizeDatabase(db);
         localStorage.setItem(VERSION_STORAGE_KEY, SCHEMA_VERSION);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
     }
@@ -454,9 +459,9 @@ export function createRecord(db, moduleId, record) {
         ...(key === 'applications' ? { applicationHistory: updatedHistory } : {}),
     };
     saveDatabase(updated);
-    syncRecordCreationToGoogleSheet(moduleId, record);
+    syncBulkImportToGoogleSheet(moduleId, updated[key]);
     if (createdEvt) {
-        syncRecordCreationToGoogleSheet('application-history', createdEvt);
+        syncBulkImportToGoogleSheet('application-history', updated.applicationHistory);
     }
     return updated;
 }
@@ -491,9 +496,9 @@ export function updateRecord(db, moduleId, primaryId, primaryValue, updates) {
         ...(transitionEvt ? { applicationHistory: updatedHistory } : {}),
     };
     saveDatabase(updated);
-    syncRecordUpdateToGoogleSheet(moduleId, primaryId, primaryValue, updates);
+    syncBulkImportToGoogleSheet(moduleId, updated[key]);
     if (transitionEvt) {
-        syncRecordCreationToGoogleSheet('application-history', transitionEvt);
+        syncBulkImportToGoogleSheet('application-history', updated.applicationHistory);
     }
     return updated;
 }
@@ -553,7 +558,7 @@ export function deleteRecord(db, moduleId, primaryId, primaryValue) {
         [key]: db[key].filter((rec) => rec[primaryId] !== primaryValue),
     };
     saveDatabase(updated);
-    syncRecordDeletionToGoogleSheet(moduleId, primaryId, primaryValue);
+    syncBulkImportToGoogleSheet(moduleId, updated[key]);
     return updated;
 }
 /**

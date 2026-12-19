@@ -339,6 +339,22 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             return false;
           }
         }
+        else if (quickCategoryFilter === 'NOT_SEEKING') {
+          const interest = String(record['Placement Interest'] || '').trim().toLowerCase();
+          if (!['not seeking', 'not interested', 'opted out'].includes(interest)) {
+            return false;
+          }
+        }
+        else if (quickCategoryFilter === 'NOT_READY') {
+          const readyIds = new Set(
+            (allCareerProfiles || [])
+              .filter(p => p['Readiness Category'] === 'Ready' || p['Readiness Category'] === 'Industry Ready')
+              .map(p => p['Student ID'])
+          );
+          if (readyIds.has(record['Student ID'])) {
+            return false;
+          }
+        }
         else if (quickCategoryFilter === 'TRACK:ANALYTICS') {
           if (!/\b(business\s*analyst|data\s*analyst|bi\s*analyst|analytics|decision|data\s*scientist)\b/i.test(String(record['Recommended Role'] || ''))) {
             return false;
@@ -469,11 +485,15 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
     if (moduleConfig.id === 'students') {
       const mba = filteredData.filter(r => r.Programme === 'MBA').length;
       const mca = filteredData.filter(r => r.Programme === 'MCA').length;
-      const readyCount = (allCareerProfiles.length > 0 ? allCareerProfiles : []).filter(p => p['Readiness Category'] === 'Ready' || p['Readiness Category'] === 'Industry Ready').length || 60;
-      list.push(<KPICard key="1" title="Total Students" value={total} iconName="Users" colorScheme="blue" subtext="Master Student Directory" />);
+      const readyProfiles = (allCareerProfiles.length > 0 ? allCareerProfiles : []).filter(p => p['Readiness Category'] === 'Ready' || p['Readiness Category'] === 'Industry Ready');
+      const readyCount = readyProfiles.length || 60;
+      const notReadyCount = Math.max(0, data.length - readyCount);
+      const notSeekingCount = data.filter(r => ['not seeking', 'not interested', 'opted out'].includes(String(r['Placement Interest'] || '').trim().toLowerCase())).length;
+      list.push(<KPICard key="1" title="Total Students" value={total} iconName="Users" colorScheme="blue" subtext="Master Student Directory" onClick={() => setQuickCategoryFilter(null)} isSelected={quickCategoryFilter === null} />);
       list.push(<KPICard key="2" title="MBA Candidates" value={mba} iconName="GraduationCap" colorScheme="indigo" subtext="HR, Business Analyst, Marketing, Finance" />);
       list.push(<KPICard key="3" title="MCA Candidates" value={mca} iconName="Code" colorScheme="purple" subtext="MCA Stream" />);
-      list.push(<KPICard key="4" title="Student Readiness" value={`${readyCount} Ready`} iconName="Award" colorScheme="emerald" subtext="Industry Ready Profiles" />);
+      list.push(<KPICard key="4" title="Student Readiness" value={`${readyCount} Ready`} iconName="Award" colorScheme="emerald" change={`${notReadyCount} Not Ready`} subtext="Click to filter Not Ready for Placement" onClick={() => setQuickCategoryFilter(prev => prev === 'NOT_READY' ? null : 'NOT_READY')} isSelected={quickCategoryFilter === 'NOT_READY'} />);
+      list.push(<KPICard key="5" title="Not Seeking Placement" value={notSeekingCount} iconName="AlertTriangle" colorScheme="rose" subtext="Click to filter opted-out students" onClick={() => setQuickCategoryFilter(prev => prev === 'NOT_SEEKING' ? null : 'NOT_SEEKING')} isSelected={quickCategoryFilter === 'NOT_SEEKING'} />);
     }
     else if (moduleConfig.id === 'assessment-attempts') {
       const completed = filteredData.filter(r => r['Completion Status'] === 'Completed').length;
@@ -1318,6 +1338,8 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           {quickCategoryFilter === 'NOT_MAPPED' && `Not Mapped / Screening Feedback Awaited (${filteredData.length} Records)`}
           {quickCategoryFilter === 'CAREER_PENDING' && `Pending Career Evaluation (${filteredData.length} Students)`}
           {quickCategoryFilter === 'CAREER_EVALUATED' && `Evaluated & Role Mapped Candidates (${filteredData.length} Students)`}
+          {quickCategoryFilter === 'NOT_SEEKING' && `Not Seeking Placement (${filteredData.length} Students)`}
+          {quickCategoryFilter === 'NOT_READY' && `Not Ready for Placement (${filteredData.length} Students)`}
           {quickCategoryFilter === 'TRACK:ANALYTICS' && 'Business & Data Analytics Track Candidates'}
           {quickCategoryFilter === 'TRACK:BFSI' && 'Banking, BFSI & AML Track Candidates'}
           {quickCategoryFilter === 'TRACK:MARKETING' && 'Marketing & Brand Growth Track Candidates'}
@@ -1372,6 +1394,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             else if (bulkStage === 'Rejected') updates['Final Outcome'] = 'Rejected';
             else if (bulkStage === 'Withdrawn') updates['Final Outcome'] = 'Withdrawn';
             else if (bulkStage === 'Position Hold') updates['Final Outcome'] = 'Position Hold';
+            else updates['Final Outcome'] = 'Ongoing';
             onBulkUpdateRecords(moduleConfig.id, moduleConfig.primaryId, selectedRowIds, updates);
             setSelectedRowIds([]);
             setBulkNextAction('');
@@ -1401,6 +1424,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
       else if (newStage === 'Rejected') updates['Final Outcome'] = 'Rejected';
       else if (newStage === 'Withdrawn') updates['Final Outcome'] = 'Withdrawn';
       else if (newStage === 'Position Hold') updates['Final Outcome'] = 'Position Hold';
+      else updates['Final Outcome'] = 'Ongoing';
       onEditRecord(moduleConfig.id, moduleConfig.primaryId, rec[moduleConfig.primaryId], updates);
       setToastMessage(`${rec['Student Name'] || rec[moduleConfig.primaryId]} → ${newStage}`);
     } : undefined} moduleTitle={moduleConfig.title} selectedIds={selectedRowIds} onSelectionChange={moduleConfig.id === 'applications' && !isReadOnly ? setSelectedRowIds : undefined} />)}

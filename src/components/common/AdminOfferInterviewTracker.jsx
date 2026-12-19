@@ -84,16 +84,21 @@ export const AdminOfferInterviewTracker = ({
       }
 
       const stream = normalizeStreamName(st['Assigned Training Stream'], st.Programme, st['Primary Specialisation']);
+      const placementInterest = String(st['Placement Interest'] || 'Seeking Placement').trim();
+      const isNotSeeking = ['not seeking', 'not interested', 'opted out'].includes(placementInterest.toLowerCase());
+      const finalOfferStage = isOffered ? offerStage : (isNotSeeking ? 'Not Interested' : 'Not Offered');
       return {
         studentId: sid,
         name: st['Full Name'] || sid,
         programme: st.Programme || '',
         stream,
+        placementInterest,
+        isNotSeeking,
         totalApps: apps.length,
         interviewsCount: interviewApps.length,
         interviewCompanies,
         isOffered,
-        offerStage,
+        offerStage: finalOfferStage,
         offerCompany,
         offerRole,
         offerCtc,
@@ -123,17 +128,19 @@ export const AdminOfferInterviewTracker = ({
 
   const stats = useMemo(() => {
     const offeredCount = cohortRows.filter(r => r.isOffered).length;
-    const notOfferedCount = cohortRows.length - offeredCount;
+    const notSeekingCount = cohortRows.filter(r => !r.isOffered && r.isNotSeeking).length;
+    const notOfferedCount = cohortRows.filter(r => !r.isOffered && !r.isNotSeeking).length;
     const interviewedStudentsCount = cohortRows.filter(r => r.interviewsCount > 0).length;
     const noInterviewStudentsCount = cohortRows.length - interviewedStudentsCount;
     const totalInterviewsAttended = cohortRows.reduce((sum, r) => sum + r.interviewsCount, 0);
-    return { offeredCount, notOfferedCount, interviewedStudentsCount, noInterviewStudentsCount, totalInterviewsAttended };
+    return { offeredCount, notOfferedCount, notSeekingCount, interviewedStudentsCount, noInterviewStudentsCount, totalInterviewsAttended };
   }, [cohortRows]);
 
   const filteredRows = useMemo(() => {
     let list = cohortRows;
     if (trackerFilter === 'OFFERED') list = list.filter(r => r.isOffered);
-    else if (trackerFilter === 'NOT_OFFERED') list = list.filter(r => !r.isOffered);
+    else if (trackerFilter === 'NOT_OFFERED') list = list.filter(r => !r.isOffered && !r.isNotSeeking);
+    else if (trackerFilter === 'NOT_SEEKING') list = list.filter(r => r.isNotSeeking);
     else if (trackerFilter === 'INTERVIEWED') list = list.filter(r => r.interviewsCount > 0);
     else if (trackerFilter === 'NO_INTERVIEW') list = list.filter(r => r.interviewsCount === 0);
 
@@ -157,6 +164,7 @@ export const AdminOfferInterviewTracker = ({
       'Student Name': r.name,
       Programme: r.programme,
       Stream: r.stream,
+      'Placement Interest': r.placementInterest,
       Applications: r.totalApps,
       'Interviews Attended': r.interviewsCount,
       'Interviewed Companies': r.interviewCompanies.join(', ') || '—',
@@ -237,14 +245,18 @@ export const AdminOfferInterviewTracker = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
           <div className="text-[11px] font-semibold text-emerald-700">Offered Students</div>
           <div className="text-xl font-bold text-emerald-900 mt-0.5">{stats.offeredCount}</div>
         </div>
         <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
-          <div className="text-[11px] font-semibold text-amber-700">Not Offered Students</div>
+          <div className="text-[11px] font-semibold text-amber-700">Not Offered (Seeking)</div>
           <div className="text-xl font-bold text-amber-900 mt-0.5">{stats.notOfferedCount}</div>
+        </div>
+        <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80">
+          <div className="text-[11px] font-semibold text-rose-700">Not Interested</div>
+          <div className="text-xl font-bold text-rose-900 mt-0.5">{stats.notSeekingCount}</div>
         </div>
         <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
           <div className="text-[11px] font-semibold text-indigo-700">Attended Interviews</div>
@@ -263,6 +275,7 @@ export const AdminOfferInterviewTracker = ({
           { id: 'ALL', label: `All (${cohortRows.length})` },
           { id: 'OFFERED', label: `Offered (${stats.offeredCount})` },
           { id: 'NOT_OFFERED', label: `Not Offered (${stats.notOfferedCount})` },
+          { id: 'NOT_SEEKING', label: `Not Interested (${stats.notSeekingCount})` },
           { id: 'INTERVIEWED', label: `Attended Interview (${stats.interviewedStudentsCount})` },
           { id: 'NO_INTERVIEW', label: `0 Interviews (${stats.noInterviewStudentsCount})` },
         ].map(tab => (
@@ -343,7 +356,9 @@ export const AdminOfferInterviewTracker = ({
                           ? 'bg-teal-50 text-teal-800 border-teal-200'
                           : row.offerStage === 'Offered'
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                            : row.offerStage === 'Not Interested'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                     >
                       {row.offerStage}
@@ -358,6 +373,10 @@ export const AdminOfferInterviewTracker = ({
                           {row.offerCtc > 0 ? ` • ${formatINR(row.offerCtc)}` : ''}
                         </div>
                       </div>
+                    ) : row.isNotSeeking ? (
+                      <span className="text-[11px] text-rose-600 font-medium">
+                        Opted Out of Placement
+                      </span>
                     ) : (
                       <span className="text-[11px] text-slate-500">
                         Furthest: <strong className="text-slate-700">{row.furthestStage}</strong>

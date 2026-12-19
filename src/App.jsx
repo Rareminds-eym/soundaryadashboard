@@ -91,7 +91,7 @@ export const App = () => {
             });
         };
         runAutoPull();
-        const intervalId = setInterval(runAutoPull, 60000);
+        const intervalId = setInterval(runAutoPull, 3000);
         const handleVisibility = () => {
             if (document.visibilityState === 'visible')
                 runAutoPull();

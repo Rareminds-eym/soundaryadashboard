@@ -511,7 +511,7 @@ export const DashboardPage = ({ db, userRole, onNavigateModule, onStudentClick, 
     </div>
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <KPICard title="Student Readiness" value={readyStudentsCount} iconName="Compass" colorScheme="amber" subtext={`${readinessRate}% Ready (${readyStudentsCount}/${totalStudents})`} change={`${readyStudentsCount} Verified`} delay={0.25} />
+      <KPICard title="Student Readiness" value={readyStudentsCount} iconName="Compass" colorScheme="amber" subtext={`${readinessRate}% Ready • ${Math.max(0, totalStudents - readyStudentsCount)} Not Ready`} change={`${readyStudentsCount} Verified`} delay={0.25} />
       <KPICard title="Active Opportunities" value={activeOpportunities} iconName="Briefcase" colorScheme="blue" change={`${relevantApps.length} Suitable Opportunities`} delay={0.3} />
       <KPICard title="Placement Offers" value={funnel.offered} iconName="Send" colorScheme="emerald" subtext={`Avg CTC: ₹${avgCTC} LPA • ${funnel.joined} Accepted`} change={`${funnel.offered} Confirmed`} delay={0.35} />
 
