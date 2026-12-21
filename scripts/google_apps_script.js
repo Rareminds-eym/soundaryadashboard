@@ -20,6 +20,8 @@ const MODULE_SHEET_MAP = {
   'assessmentAttempts': 'Assessment Taken',
   'assessment-attempts': 'Assessment Taken',
   'applications': 'SIMS Application',
+  'applicationHistory': 'Application History',
+  'application-history': 'Application History',
   'opportunities': 'Rareminds Opportunity',
   'companies': 'Market Opportunity',
   'sessions': 'Sessions',
@@ -28,6 +30,8 @@ const MODULE_SHEET_MAP = {
   'session-tasks': 'Tasks',
   'studentFiles': 'Student Files',
   'student-files': 'Student Files',
+  'studentSubmissions': 'Student Submissions',
+  'student-submissions': 'Student Submissions',
   'assessmentScores': 'Assessment Scores',
   'assessment-scores': 'Assessment Scores',
   'commitments': 'Commitments',
@@ -72,7 +76,9 @@ function doGet(e) {
 
 // ── POST: Write, update, or sync data to Google Sheet ─────────────────────────
 function doPost(e) {
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(15000);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const payload = JSON.parse(e.postData.contents);
     const action = payload.action;
@@ -102,8 +108,11 @@ function doPost(e) {
       const sheetName = MODULE_SHEET_MAP[payload.module] || payload.module;
       const { primaryId, primaryValue, updates } = payload;
       const sheet = ss.getSheetByName(sheetName);
-      if (!sheet) return jsonResponse({ success: false, error: 'Sheet not found' });
-      updateSingleRecord(sheet, primaryId, primaryValue, updates);
+      if (!sheet) return jsonResponse({ success: false, error: 'Sheet not found: ' + sheetName });
+      const updated = updateSingleRecord(sheet, primaryId, primaryValue, updates);
+      if (!updated) {
+        return jsonResponse({ success: false, error: 'Record not found: ' + primaryId + '=' + primaryValue });
+      }
       return jsonResponse({ success: true, message: 'Record updated' });
     }
 
@@ -111,8 +120,11 @@ function doPost(e) {
       const sheetName = MODULE_SHEET_MAP[payload.module] || payload.module;
       const { primaryId, primaryValue } = payload;
       const sheet = ss.getSheetByName(sheetName);
-      if (!sheet) return jsonResponse({ success: false, error: 'Sheet not found' });
-      deleteSingleRecord(sheet, primaryId, primaryValue);
+      if (!sheet) return jsonResponse({ success: false, error: 'Sheet not found: ' + sheetName });
+      const deleted = deleteSingleRecord(sheet, primaryId, primaryValue);
+      if (!deleted) {
+        return jsonResponse({ success: false, error: 'Record not found: ' + primaryId + '=' + primaryValue });
+      }
       return jsonResponse({ success: true, message: 'Record deleted' });
     }
 
@@ -127,6 +139,8 @@ function doPost(e) {
     return jsonResponse({ success: false, error: 'Unknown action: ' + action });
   } catch (err) {
     return jsonResponse({ success: false, error: err.toString() });
+  } finally {
+    try { lock.releaseLock(); } catch (ignore) {}
   }
 }
 
@@ -177,7 +191,7 @@ function appendSingleRecord(sheet, record) {
   if (lastRow === 0) {
     const headers = Object.keys(record);
     sheet.appendRow(headers);
-    sheet.appendRow(headers.map(h => record[h] !== undefined ? record[h] : ''));
+    sheet.appendRow(headers.map(h => (record[h] !== undefined && record[h] !== null ? record[h] : '')));
     return;
   }
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
@@ -187,37 +201,43 @@ function appendSingleRecord(sheet, record) {
 
 function updateSingleRecord(sheet, primaryId, primaryValue, updates) {
   const data = sheet.getDataRange().getValues();
-  if (data.length < 2) return;
+  if (data.length < 2) return false;
   const headers = data[0].map(h => String(h).trim());
-  const idColIdx = headers.indexOf(primaryId);
-  if (idColIdx === -1) return;
+  const idColIdx = headers.indexOf(String(primaryId).trim());
+  if (idColIdx === -1) return false;
+  const targetId = String(primaryValue || '').trim();
 
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][idColIdx]) === String(primaryValue)) {
-      Object.keys(updates).forEach(key => {
-        const colIdx = headers.indexOf(key);
-        if (colIdx !== -1) {
-          sheet.getRange(i + 1, colIdx + 1).setValue(updates[key]);
+    if (String(data[i][idColIdx] || '').trim() === targetId) {
+      const updatedRow = headers.map((header, idx) => {
+        if (Object.prototype.hasOwnProperty.call(updates, header)) {
+          const val = updates[header];
+          return val !== undefined && val !== null ? val : '';
         }
+        return data[i][idx];
       });
-      break;
+      sheet.getRange(i + 1, 1, 1, headers.length).setValues([updatedRow]);
+      return true;
     }
   }
+  return false;
 }
 
 function deleteSingleRecord(sheet, primaryId, primaryValue) {
   const data = sheet.getDataRange().getValues();
-  if (data.length < 2) return;
+  if (data.length < 2) return false;
   const headers = data[0].map(h => String(h).trim());
-  const idColIdx = headers.indexOf(primaryId);
-  if (idColIdx === -1) return;
+  const idColIdx = headers.indexOf(String(primaryId).trim());
+  if (idColIdx === -1) return false;
+  const targetId = String(primaryValue || '').trim();
 
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][idColIdx]) === String(primaryValue)) {
+    if (String(data[i][idColIdx] || '').trim() === targetId) {
       sheet.deleteRow(i + 1);
-      break;
+      return true;
     }
   }
+  return false;
 }
 
 function jsonResponse(obj) {

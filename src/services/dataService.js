@@ -459,9 +459,9 @@ export function createRecord(db, moduleId, record) {
         ...(key === 'applications' ? { applicationHistory: updatedHistory } : {}),
     };
     saveDatabase(updated);
-    syncBulkImportToGoogleSheet(moduleId, updated[key]);
+    syncRecordCreationToGoogleSheet(moduleId, record, updated[key]);
     if (createdEvt) {
-        syncBulkImportToGoogleSheet('application-history', updated.applicationHistory);
+        syncRecordCreationToGoogleSheet('application-history', createdEvt, updated.applicationHistory);
     }
     return updated;
 }
@@ -496,9 +496,9 @@ export function updateRecord(db, moduleId, primaryId, primaryValue, updates) {
         ...(transitionEvt ? { applicationHistory: updatedHistory } : {}),
     };
     saveDatabase(updated);
-    syncBulkImportToGoogleSheet(moduleId, updated[key]);
+    syncRecordUpdateToGoogleSheet(moduleId, primaryId, primaryValue, updates, updated[key]);
     if (transitionEvt) {
-        syncBulkImportToGoogleSheet('application-history', updated.applicationHistory);
+        syncRecordCreationToGoogleSheet('application-history', transitionEvt, updated.applicationHistory);
     }
     return updated;
 }
@@ -558,7 +558,7 @@ export function deleteRecord(db, moduleId, primaryId, primaryValue) {
         [key]: db[key].filter((rec) => rec[primaryId] !== primaryValue),
     };
     saveDatabase(updated);
-    syncBulkImportToGoogleSheet(moduleId, updated[key]);
+    syncRecordDeletionToGoogleSheet(moduleId, primaryId, primaryValue, updated[key]);
     return updated;
 }
 /**
