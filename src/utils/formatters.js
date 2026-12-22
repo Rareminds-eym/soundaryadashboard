@@ -33,11 +33,11 @@ export const getBadgeVariant = (val) => {
         return { bg: 'bg-slate-100', text: 'text-slate-600', dot: 'bg-slate-400' };
     const lower = val.toLowerCase().trim();
     // Success / Green
-    if (['completed', 'approved', 'pass', 'ready', 'active', 'accepted', 'joined', 'offered', 'present', 'low', 'yes'].includes(lower)) {
+    if (['completed', 'approved', 'pass', 'ready', 'active', 'accepted', 'joined', 'offered', 'present', 'low', 'yes', 'successfully placed'].includes(lower)) {
         return { bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', dot: 'bg-emerald-500' };
     }
     // Warning / Yellow / Amber
-    if (['conditional', 'rework required', 'needs rework', 'under review', 'late', 'medium', 'open', 'prospect', 'on hold', 'position hold', 'pending', 'started', 'partial'].includes(lower)) {
+    if (['conditional', 'rework required', 'needs rework', 'under review', 'late', 'medium', 'open', 'prospect', 'on hold', 'position hold', 'pending', 'started', 'partial', 'offered not accepted'].includes(lower)) {
         return { bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700', dot: 'bg-amber-500' };
     }
     // Withdrawn (distinct from Rejected)
