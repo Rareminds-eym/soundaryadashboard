@@ -85,9 +85,21 @@ export const AdminOfferInterviewTracker = ({
 
       const stream = normalizeStreamName(st['Assigned Training Stream'], st.Programme, st['Primary Specialisation']);
       const placementInterest = String(st['Placement Interest'] || 'Seeking Placement').trim();
+      const placementInterestLower = placementInterest.toLowerCase();
       const remarks = String(st['Remarks'] || '').trim();
-      const isNotSeeking = ['not seeking', 'not interested', 'opted out'].includes(placementInterest.toLowerCase());
-      const finalOfferStage = isOffered ? offerStage : (isNotSeeking ? 'Not Interested' : 'Not Offered');
+      const isNotSeeking = ['not seeking', 'not interested', 'opted out'].includes(placementInterestLower);
+      const isPlacedByStudentStatus = placementInterestLower === 'successfully placed';
+      const isOfferedNotAccepted = placementInterestLower === 'offered not accepted';
+      const effectiveOffered = isOffered || isPlacedByStudentStatus || isOfferedNotAccepted;
+      const finalOfferStage = isOffered
+        ? offerStage
+        : isPlacedByStudentStatus
+          ? 'Successfully Placed'
+          : isOfferedNotAccepted
+            ? 'Offered Not Accepted'
+            : isNotSeeking
+              ? 'Not Interested'
+              : 'Not Offered';
       return {
         studentId: sid,
         name: st['Full Name'] || sid,
@@ -99,7 +111,7 @@ export const AdminOfferInterviewTracker = ({
         totalApps: apps.length,
         interviewsCount: interviewApps.length,
         interviewCompanies,
-        isOffered,
+        isOffered: effectiveOffered,
         offerStage: finalOfferStage,
         offerCompany,
         offerRole,
@@ -130,7 +142,7 @@ export const AdminOfferInterviewTracker = ({
 
   const stats = useMemo(() => {
     const offeredCount = cohortRows.filter(r => r.isOffered).length;
-    const joinedCount = cohortRows.filter(r => r.offerStage === 'Joined').length;
+    const joinedCount = cohortRows.filter(r => r.offerStage === 'Joined' || r.offerStage === 'Successfully Placed').length;
     const notSeekingCount = cohortRows.filter(r => !r.isOffered && r.isNotSeeking).length;
     const notOfferedCount = cohortRows.filter(r => !r.isOffered && !r.isNotSeeking).length;
     const interviewedStudentsCount = cohortRows.filter(r => r.interviewsCount > 0).length;
@@ -142,7 +154,7 @@ export const AdminOfferInterviewTracker = ({
   const filteredRows = useMemo(() => {
     let list = cohortRows;
     if (trackerFilter === 'OFFERED') list = list.filter(r => r.isOffered);
-    else if (trackerFilter === 'JOINED') list = list.filter(r => r.offerStage === 'Joined');
+    else if (trackerFilter === 'JOINED') list = list.filter(r => r.offerStage === 'Joined' || r.offerStage === 'Successfully Placed');
     else if (trackerFilter === 'NOT_OFFERED') list = list.filter(r => !r.isOffered && !r.isNotSeeking);
     else if (trackerFilter === 'NOT_SEEKING') list = list.filter(r => r.isNotSeeking);
     else if (trackerFilter === 'INTERVIEWED') list = list.filter(r => r.interviewsCount > 0);
@@ -361,13 +373,15 @@ export const AdminOfferInterviewTracker = ({
                   <td className="py-2.5 px-3">
                     <span
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                        row.offerStage === 'Joined'
+                        row.offerStage === 'Joined' || row.offerStage === 'Successfully Placed'
                           ? 'bg-teal-50 text-teal-800 border-teal-200'
                           : row.offerStage === 'Offered'
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : row.offerStage === 'Not Interested'
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            : row.offerStage === 'Offered Not Accepted'
+                              ? 'bg-orange-50 text-orange-800 border-orange-200'
+                              : row.offerStage === 'Not Interested'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                     >
                       {row.offerStage}
@@ -376,9 +390,9 @@ export const AdminOfferInterviewTracker = ({
                   <td className="py-2.5 px-3">
                     {row.isOffered ? (
                       <div>
-                        <div className="font-semibold text-slate-800">{row.offerCompany}</div>
+                        <div className="font-semibold text-slate-800">{row.offerCompany || row.offerStage}</div>
                         <div className="text-[10px] text-slate-500">
-                          {row.offerRole}
+                          {row.offerRole || (row.remarks ? row.remarks : 'Marked on Student Profile')}
                           {row.offerCtc > 0 ? ` • ${formatINR(row.offerCtc)}` : ''}
                         </div>
                       </div>
