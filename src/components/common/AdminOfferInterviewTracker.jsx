@@ -85,6 +85,7 @@ export const AdminOfferInterviewTracker = ({
 
       const stream = normalizeStreamName(st['Assigned Training Stream'], st.Programme, st['Primary Specialisation']);
       const placementInterest = String(st['Placement Interest'] || 'Seeking Placement').trim();
+      const remarks = String(st['Remarks'] || '').trim();
       const isNotSeeking = ['not seeking', 'not interested', 'opted out'].includes(placementInterest.toLowerCase());
       const finalOfferStage = isOffered ? offerStage : (isNotSeeking ? 'Not Interested' : 'Not Offered');
       return {
@@ -93,6 +94,7 @@ export const AdminOfferInterviewTracker = ({
         programme: st.Programme || '',
         stream,
         placementInterest,
+        remarks,
         isNotSeeking,
         totalApps: apps.length,
         interviewsCount: interviewApps.length,
@@ -128,17 +130,19 @@ export const AdminOfferInterviewTracker = ({
 
   const stats = useMemo(() => {
     const offeredCount = cohortRows.filter(r => r.isOffered).length;
+    const joinedCount = cohortRows.filter(r => r.offerStage === 'Joined').length;
     const notSeekingCount = cohortRows.filter(r => !r.isOffered && r.isNotSeeking).length;
     const notOfferedCount = cohortRows.filter(r => !r.isOffered && !r.isNotSeeking).length;
     const interviewedStudentsCount = cohortRows.filter(r => r.interviewsCount > 0).length;
     const noInterviewStudentsCount = cohortRows.length - interviewedStudentsCount;
     const totalInterviewsAttended = cohortRows.reduce((sum, r) => sum + r.interviewsCount, 0);
-    return { offeredCount, notOfferedCount, notSeekingCount, interviewedStudentsCount, noInterviewStudentsCount, totalInterviewsAttended };
+    return { offeredCount, joinedCount, notOfferedCount, notSeekingCount, interviewedStudentsCount, noInterviewStudentsCount, totalInterviewsAttended };
   }, [cohortRows]);
 
   const filteredRows = useMemo(() => {
     let list = cohortRows;
     if (trackerFilter === 'OFFERED') list = list.filter(r => r.isOffered);
+    else if (trackerFilter === 'JOINED') list = list.filter(r => r.offerStage === 'Joined');
     else if (trackerFilter === 'NOT_OFFERED') list = list.filter(r => !r.isOffered && !r.isNotSeeking);
     else if (trackerFilter === 'NOT_SEEKING') list = list.filter(r => r.isNotSeeking);
     else if (trackerFilter === 'INTERVIEWED') list = list.filter(r => r.interviewsCount > 0);
@@ -245,7 +249,11 @@ export const AdminOfferInterviewTracker = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200/80">
+          <div className="text-[11px] font-semibold text-teal-700">Joined Students</div>
+          <div className="text-xl font-bold text-teal-900 mt-0.5">{stats.joinedCount}</div>
+        </div>
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
           <div className="text-[11px] font-semibold text-emerald-700">Offered Students</div>
           <div className="text-xl font-bold text-emerald-900 mt-0.5">{stats.offeredCount}</div>
@@ -273,6 +281,7 @@ export const AdminOfferInterviewTracker = ({
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: 'ALL', label: `All (${cohortRows.length})` },
+          { id: 'JOINED', label: `Joined (${stats.joinedCount})` },
           { id: 'OFFERED', label: `Offered (${stats.offeredCount})` },
           { id: 'NOT_OFFERED', label: `Not Offered (${stats.notOfferedCount})` },
           { id: 'NOT_SEEKING', label: `Not Interested (${stats.notSeekingCount})` },
@@ -375,7 +384,7 @@ export const AdminOfferInterviewTracker = ({
                       </div>
                     ) : row.isNotSeeking ? (
                       <span className="text-[11px] text-rose-600 font-medium">
-                        Opted Out of Placement
+                        {row.remarks ? row.remarks : 'Opted Out of Placement'}
                       </span>
                     ) : (
                       <span className="text-[11px] text-slate-500">

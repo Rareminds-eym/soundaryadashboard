@@ -32,13 +32,20 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
       return 'cards';
     return 'table';
   });
-  // Visible Columns (Default to all or first 8 for wide tables, but all can be enabled)
-  const [visibleColumns, setVisibleColumns] = useState(() => {
-    return moduleConfig.columns.slice(0, Math.min(moduleConfig.columns.length, 9)).map(c => c.key);
-  });
+  // Visible Columns (Default to first 9 for wide tables, plus Placement Interest & Remarks for Students)
+  const getDefaultVisibleColumns = (cfg) => {
+    const base = cfg.columns.slice(0, Math.min(cfg.columns.length, 9)).map(c => c.key);
+    if (cfg.id === 'students') {
+      ['Placement Interest', 'Remarks'].forEach(k => {
+        if (cfg.columns.some(c => c.key === k) && !base.includes(k)) base.push(k);
+      });
+    }
+    return base;
+  };
+  const [visibleColumns, setVisibleColumns] = useState(() => getDefaultVisibleColumns(moduleConfig));
   // Sync state whenever active module changes
   useEffect(() => {
-    setVisibleColumns(moduleConfig.columns.slice(0, Math.min(moduleConfig.columns.length, 9)).map(c => c.key));
+    setVisibleColumns(getDefaultVisibleColumns(moduleConfig));
     setSearchQuery('');
     setFilters({});
     const searchParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
@@ -355,6 +362,11 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
             return false;
           }
         }
+        else if (quickCategoryFilter === 'SUCCESSFULLY_PLACED') {
+          if (String(record['Placement Interest'] || '').trim().toLowerCase() !== 'successfully placed') {
+            return false;
+          }
+        }
         else if (quickCategoryFilter === 'TRACK:ANALYTICS') {
           if (!/\b(business\s*analyst|data\s*analyst|bi\s*analyst|analytics|decision|data\s*scientist)\b/i.test(String(record['Recommended Role'] || ''))) {
             return false;
@@ -485,14 +497,12 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
     if (moduleConfig.id === 'students') {
       const mba = filteredData.filter(r => r.Programme === 'MBA').length;
       const mca = filteredData.filter(r => r.Programme === 'MCA').length;
-      const readyProfiles = (allCareerProfiles.length > 0 ? allCareerProfiles : []).filter(p => p['Readiness Category'] === 'Ready' || p['Readiness Category'] === 'Industry Ready');
-      const readyCount = readyProfiles.length || 60;
-      const notReadyCount = Math.max(0, data.length - readyCount);
       const notSeekingCount = data.filter(r => ['not seeking', 'not interested', 'opted out'].includes(String(r['Placement Interest'] || '').trim().toLowerCase())).length;
+      const placedCount = data.filter(r => String(r['Placement Interest'] || '').trim().toLowerCase() === 'successfully placed').length;
       list.push(<KPICard key="1" title="Total Students" value={total} iconName="Users" colorScheme="blue" subtext="Master Student Directory" onClick={() => setQuickCategoryFilter(null)} isSelected={quickCategoryFilter === null} />);
       list.push(<KPICard key="2" title="MBA Candidates" value={mba} iconName="GraduationCap" colorScheme="indigo" subtext="HR, Business Analyst, Marketing, Finance" />);
       list.push(<KPICard key="3" title="MCA Candidates" value={mca} iconName="Code" colorScheme="purple" subtext="MCA Stream" />);
-      list.push(<KPICard key="4" title="Student Readiness" value={`${readyCount} Ready`} iconName="Award" colorScheme="emerald" change={`${notReadyCount} Not Ready`} subtext="Click to filter Not Ready for Placement" onClick={() => setQuickCategoryFilter(prev => prev === 'NOT_READY' ? null : 'NOT_READY')} isSelected={quickCategoryFilter === 'NOT_READY'} />);
+      list.push(<KPICard key="6" title="Successfully Placed" value={placedCount} iconName="CheckCircle2" colorScheme="emerald" subtext="Click to filter placed students" onClick={() => setQuickCategoryFilter(prev => prev === 'SUCCESSFULLY_PLACED' ? null : 'SUCCESSFULLY_PLACED')} isSelected={quickCategoryFilter === 'SUCCESSFULLY_PLACED'} />);
       list.push(<KPICard key="5" title="Not Seeking Placement" value={notSeekingCount} iconName="AlertTriangle" colorScheme="rose" subtext="Click to filter opted-out students" onClick={() => setQuickCategoryFilter(prev => prev === 'NOT_SEEKING' ? null : 'NOT_SEEKING')} isSelected={quickCategoryFilter === 'NOT_SEEKING'} />);
     }
     else if (moduleConfig.id === 'assessment-attempts') {
@@ -799,7 +809,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
       </div>) : null} />
 
     {/* KPI Cards Grid (when not in custom grouped view) */}
-    {summaryKPIs.length > 0 && viewMode !== 'grouped' && viewMode !== 'matrix' && (<div className={`grid grid-cols-1 sm:grid-cols-2 ${summaryKPIs.length >= 5 ? 'lg:grid-cols-5' : summaryKPIs.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4`}>
+    {summaryKPIs.length > 0 && viewMode !== 'grouped' && viewMode !== 'matrix' && (<div className={`grid grid-cols-1 sm:grid-cols-2 ${summaryKPIs.length >= 6 ? 'lg:grid-cols-3 xl:grid-cols-6' : summaryKPIs.length === 5 ? 'lg:grid-cols-5' : summaryKPIs.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4`}>
       {summaryKPIs}
     </div>)}
 
@@ -1340,6 +1350,7 @@ export const GenericModulePage = ({ moduleConfig, data, allStudents = [], allStu
           {quickCategoryFilter === 'CAREER_EVALUATED' && `Evaluated & Role Mapped Candidates (${filteredData.length} Students)`}
           {quickCategoryFilter === 'NOT_SEEKING' && `Not Seeking Placement (${filteredData.length} Students)`}
           {quickCategoryFilter === 'NOT_READY' && `Not Ready for Placement (${filteredData.length} Students)`}
+          {quickCategoryFilter === 'SUCCESSFULLY_PLACED' && `Successfully Placed (${filteredData.length} Students)`}
           {quickCategoryFilter === 'TRACK:ANALYTICS' && 'Business & Data Analytics Track Candidates'}
           {quickCategoryFilter === 'TRACK:BFSI' && 'Banking, BFSI & AML Track Candidates'}
           {quickCategoryFilter === 'TRACK:MARKETING' && 'Marketing & Brand Growth Track Candidates'}

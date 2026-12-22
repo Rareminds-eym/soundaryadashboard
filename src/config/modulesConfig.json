@@ -7,7 +7,7 @@
     "description": "Student Master Directory & Academic Profiles",
     "icon": "GraduationCap",
     "primaryId": "Student ID",
-    "columnCount": 15,
+    "columnCount": 16,
     "columns": [
       {
         "key": "Student ID",
@@ -163,11 +163,23 @@
         "targetModule": null,
         "options": [
           "Seeking Placement",
+          "Successfully Placed",
+          "Offered Not Accepted",
           "Not Seeking",
           "Undecided",
           "Not Verified"
         ],
         "filterable": true
+      },
+      {
+        "key": "Remarks",
+        "label": "Remarks",
+        "type": "string",
+        "isPrimary": false,
+        "isForeignKey": false,
+        "targetModule": null,
+        "options": null,
+        "filterable": false
       },
       {
         "key": "Record Updated On",
