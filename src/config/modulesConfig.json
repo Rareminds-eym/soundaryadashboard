@@ -162,12 +162,11 @@
         "isForeignKey": false,
         "targetModule": null,
         "options": [
-          "Seeking Placement",
-          "Successfully Placed",
-          "Offered Not Accepted",
-          "Not Seeking",
-          "Undecided",
-          "Not Verified"
+          "low Engagement",
+          "onboarded",
+          "offered",
+          "inactive",
+          "Active"
         ],
         "filterable": true
       },
